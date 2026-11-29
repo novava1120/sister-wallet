@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 
-export default defineConfig({
-  // GitHub Pages deploy will change this to '/<repo name>/'
-  base: "/",
+export default defineConfig(({ command }) => ({
+  // GitHub Pages serves the site at https://<account>.github.io/family-wallet/
+  // (dev server stays at http://localhost:5174/ so the launcher URL does not change)
+  base: command === "build" ? "/family-wallet/" : "/",
   server: {
     // This computer only
     host: "localhost",
@@ -10,4 +11,4 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
   },
-});
+}));

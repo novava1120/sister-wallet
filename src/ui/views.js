@@ -38,7 +38,7 @@ const byCat = (ents) => CATS.map((c) => ({ label: c.label, value: sum(ents.filte
 export function vSetup() {
   return `<div class="view"><section class="card">
     <h2>開始使用家用金流</h2>
-    <p>先設定每個月給妹妹的可用金流，之後可以在「設定」隨時調整。系統會先建立負擔人（我／爸爸／媽媽）和 4 個固定花費項目，名稱與金額都能再改。</p>
+    <p>先設定每個月給妹妹的可用金流，之後可以在「設定」隨時調整。系統會先建立負擔人（姐姐／爸爸／媽媽）和 4 個固定花費項目，名稱與金額都能再改。</p>
     <label class="f"><span>每月可用金流（NT$）</span><input id="setupAmt" type="number" inputmode="numeric" min="0" placeholder="例如 5000"></label>
     <div class="acts left"><button class="btn" data-act="setup">開始使用</button></div>
   </section></div>`;

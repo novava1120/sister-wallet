@@ -29,4 +29,4 @@ export const DEFAULT_FIXED = [
   { name: "健保費", cycle: "monthly" },
   { name: "保險費", cycle: "monthly" },
 ];
-export const DEFAULT_PAYERS = ["我", "爸爸", "媽媽"];
+export const DEFAULT_PAYERS = ["姐姐", "爸爸", "媽媽"];
