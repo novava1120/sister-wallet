@@ -20,6 +20,7 @@
 
 ## 配色（使用者提供的色票）
 Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific Blue `#639FAB`、Powder Blue `#BBCDE5`
+- 2026-11-29 使用者指定：**底色用藍色系**（淺色＝Powder Blue、深色＝深 Baltic Blue），粉色與黑色只用在文字和框線
 - 淺色／深色定義在 `src/styles.css`（`data-mode`），新 UI 一律用 CSS 變數，不寫死色碼
 - 分類圖表色：`--c-food / --c-clothes / --c-home / --c-transport / --c-fun / --c-other`
 

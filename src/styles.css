@@ -1,8 +1,9 @@
 /* Palette from the user's swatch: Carbon Black #222222, Soft Blush #F9E0D9,
-   Baltic Blue #1C5D99, Pacific Blue #639FAB, Powder Blue #BBCDE5 */
+   Baltic Blue #1C5D99, Pacific Blue #639FAB, Powder Blue #BBCDE5
+   Backgrounds use the blues; blush and carbon black are for text and borders only. */
 :root {
-  --bg: #FBF1EE; --surface: #FFFFFF; --surface2: #F9E0D9; --line: #EFD9D2;
-  --ink: #222222; --muted: #6B6766;
+  --bg: #BBCDE5; --surface: #F8FAFD; --surface2: #DCE6F2; --field: #EEF3F9; --line: #F2CDC3;
+  --ink: #222222; --muted: #4A5563;
   --accent: #1C5D99; --on-accent: #FFFFFF; --accent2: #639FAB; --soft: #BBCDE5;
   --neg: #B4473C; --pos: #1C5D99; --ok: #3F7F8A;
   --c-food: #1C5D99; --c-clothes: #639FAB; --c-home: #8FB0D9; --c-transport: #DE9C8B; --c-fun: #4A4A4A; --c-other: #BDB3B0;
@@ -11,11 +12,12 @@
   color-scheme: light;
 }
 :root[data-mode="dark"] {
-  --bg: #222222; --surface: #2C2B2B; --surface2: #363434; --line: #403D3D;
-  --ink: #F3ECEA; --muted: #A9A3A1;
-  --accent: #BBCDE5; --on-accent: #1A1A1A; --accent2: #639FAB; --soft: #1C5D99;
-  --neg: #F0A398; --pos: #BBCDE5; --ok: #8CC2CC;
-  --c-food: #6A9CD2; --c-clothes: #7FB7C2; --c-home: #BBCDE5; --c-transport: #F2C2B5; --c-fun: #D9D2D0; --c-other: #6E6968;
+  /* Deep Baltic Blue background, blush text */
+  --bg: #123E66; --surface: #184A78; --surface2: #1F5889; --field: #103759; --line: rgba(249, 224, 217, .28);
+  --ink: #F9E0D9; --muted: #BBCDE5;
+  --accent: #BBCDE5; --on-accent: #123E66; --accent2: #639FAB; --soft: #1C5D99;
+  --neg: #F4A698; --pos: #BBCDE5; --ok: #9FD6DF;
+  --c-food: #8FBCE8; --c-clothes: #7FC3CF; --c-home: #D5E2F2; --c-transport: #F2C2B5; --c-fun: #EDEFF2; --c-other: #8A9AB0;
   --shadow: none;
   color-scheme: dark;
 }
@@ -62,7 +64,7 @@ p { margin: 8px 0; }
 /* hero: this month's allowance */
 .hero { background: linear-gradient(160deg, var(--surface) 55%, var(--surface2)); }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat { background: var(--bg); border-radius: 12px; padding: 10px; min-width: 0; }
+.stat { background: var(--field); border-radius: 12px; padding: 10px; min-width: 0; }
 .stat span { display: block; font-size: 12px; color: var(--muted); }
 .stat b { display: block; font-size: clamp(15px, 4.6vw, 20px); font-weight: 600; white-space: nowrap; letter-spacing: -.02em; }
 .stat b small { font-size: .62em; font-weight: 500; margin-right: 1px; }
@@ -73,7 +75,7 @@ p { margin: 8px 0; }
 .meter div.over { background: var(--neg); }
 
 /* segmented controls */
-.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
 .seg button, .seg label span { display: block; border: 0; background: none; padding: 7px 14px; border-radius: 9px; font-size: 14px; color: var(--muted); }
 .seg.sm button { padding: 4px 10px; font-size: 13px; }
 .seg button.on, .seg input:checked + span { background: var(--accent); color: var(--on-accent); }
@@ -126,7 +128,7 @@ p { margin: 8px 0; }
 .need.done { opacity: .65; }
 .need.done .nh b { text-decoration: line-through; }
 .meta { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
-.note { font-size: 13px; background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 8px 0 0; white-space: pre-wrap; }
+.note { font-size: 13px; background: var(--field); border-radius: 10px; padding: 8px 10px; margin: 8px 0 0; white-space: pre-wrap; }
 .card.fixed { display: block; width: 100%; text-align: left; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; font-size: 14px; }
 .grid2 small { display: block; font-size: 12px; color: var(--muted); }
@@ -153,7 +155,7 @@ p { margin: 8px 0; }
 .hbars { display: grid; gap: 6px; margin-top: 8px; }
 .hrow { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
 .hl { color: var(--muted); }
-.htrack { display: flex; height: 14px; background: var(--bg); border-radius: 4px; overflow: hidden; gap: 1px; }
+.htrack { display: flex; height: 14px; background: var(--field); border-radius: 4px; overflow: hidden; gap: 1px; }
 .htrack div { height: 100%; }
 .hv { min-width: 74px; text-align: right; font-weight: 500; }
 
@@ -175,7 +177,7 @@ p { margin: 8px 0; }
 .f { display: grid; gap: 4px; margin: 0 0 12px; border: 0; padding: 0; min-width: 0; }
 .f > span, .f legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
 input, select, textarea {
-  width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px;
+  width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 10px;
   padding: 10px 12px; font-size: 16px; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent2); outline-offset: 0; border-color: transparent; }
@@ -185,7 +187,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent2); o
 .inline { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .inline input { flex: 1; }
 .inline input[type="month"] { flex: 1.2; }
-.uid { background: var(--bg); border-radius: 10px; padding: 10px; font-size: 13px; word-break: break-all; user-select: all; }
+.uid { background: var(--field); border-radius: 10px; padding: 10px; font-size: 13px; word-break: break-all; user-select: all; }
 .tip { border-radius: 12px; padding: 10px 12px; font-size: 14px; background: var(--surface2); }
 .tip.warn { border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); }
 
@@ -199,7 +201,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent2); o
 .sheet-h h3 { margin: 0; font-size: 17px; }
 .sheet-h button { border: 0; background: none; font-size: 18px; color: var(--muted); width: 36px; height: 36px; }
 .pick { display: grid; gap: 10px; }
-.pickbtn { display: grid; text-align: left; gap: 2px; border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 14px 16px; }
+.pickbtn { display: grid; text-align: left; gap: 2px; border: 1px solid var(--line); background: var(--field); border-radius: 14px; padding: 14px 16px; }
 .pickbtn b { font-size: 16px; color: var(--accent); }
 .pickbtn small { color: var(--muted); }
 .toast {
