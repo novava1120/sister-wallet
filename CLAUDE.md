@@ -1,4 +1,4 @@
-# 家用金流（GitHub repo：sister-wallet；本機資料夾：Desktopamily-wallet）— 專案說明
+# 家用金流（GitHub repo：sister-wallet；本機資料夾：Desktop/family-wallet）— 專案說明
 
 > 給 Claude Code 閱讀。使用者是**程式新手**，每個階段完成要用白話說明、帶使用者實測。
 > 規則沿用 `C:\Users\nova\.claude\CLAUDE.md`（繁中、決策分級、progress.md 接力）。
