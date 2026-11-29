@@ -1,9 +1,9 @@
 import { defineConfig } from "vite";
 
 export default defineConfig(({ command }) => ({
-  // GitHub Pages serves the site at https://<account>.github.io/family-wallet/
+  // GitHub Pages serves the site at https://<account>.github.io/sister-wallet/
   // (dev server stays at http://localhost:5174/ so the launcher URL does not change)
-  base: command === "build" ? "/family-wallet/" : "/",
+  base: command === "build" ? "/sister-wallet/" : "/",
   server: {
     // This computer only
     host: "localhost",

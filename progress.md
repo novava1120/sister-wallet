@@ -21,5 +21,5 @@
 3. 建 GitHub repo、GitHub Actions 部署到 Pages（🔴 push 需使用者同意）＋ PWA 加入主畫面
 
 ### 需要人類決策
-- 何時建立 Firebase 專案；GitHub repo 名稱（已預設 `family-wallet`，vite base 與部署設定都用這個名字）
+- 何時建立 Firebase 專案；GitHub repo 名稱已改為 `sister-wallet`（vite base 用這個名字；網址 https://novava1120.github.io/sister-wallet/），本機資料夾仍是 family-wallet
 - 預設負擔人「我」改為「姐姐」（已建立資料的瀏覽器需到設定手動改名）；已備妥 `.github/workflows/deploy.yml`（尚未 push）
