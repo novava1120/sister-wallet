@@ -1,0 +1,51 @@
+# 家用金流（family-wallet）— 專案說明
+
+> 給 Claude Code 閱讀。使用者是**程式新手**，每個階段完成要用白話說明、帶使用者實測。
+> 規則沿用 `C:\Users\nova\.claude\CLAUDE.md`（繁中、決策分級、progress.md 接力）。
+
+## 目的
+妹妹（27 歲、目前無工作）的開銷由使用者與爸媽分攤。這個 App 讓金流透明：全家（使用者、爸、媽、妹妹）都能在手機登入、記帳、提需求，看到同一份紀錄。
+
+## 已確認的決策（2026-11-29）
+- 獨立 App，**不併入** nova前線基地（前線基地只給使用者本人）
+- 雲端：Firebase（Google 登入＋Firestore），全家共用 `families/main/...`
+- 權限：所有家人權限相同（都能新增、編輯、刪除）
+- 金流算法：每月給一筆可用金流；記帳選「從每月金流扣」才扣餘額，選「負擔人」由該人出、不扣；
+  累積餘額＝從最早設定月份起每月（金流－從金流扣的花費）加總；金流金額用「從某月起」的設定調整
+
+## 技術
+- Vite＋vanilla JS（ES modules），沒有框架；圖表自寫（HTML 長條、SVG 圓餅），不用 Chart.js
+- dev 伺服器 http://localhost:5174（只限本機；本機模式資料綁定此網址）
+- 未填 `src/firebase-config.js` 時為**本機模式**（localStorage `fw.data.v1`，單機、家人看不到）
+
+## 配色（使用者提供的色票）
+Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific Blue `#639FAB`、Powder Blue `#BBCDE5`
+- 淺色／深色定義在 `src/styles.css`（`data-mode`），新 UI 一律用 CSS 變數，不寫死色碼
+- 分類圖表色：`--c-food / --c-clothes / --c-home / --c-transport / --c-fun / --c-other`
+
+## 格式
+- 日期 `2026/11/20 FRI`；月份 `2026/11`；24 小時制；金額 `NT$1,280`（IBM Plex Mono）
+- 歷史費用：上方圖表依「歸屬月份」（YYYY/MM），下方明細依「實際付款日」
+
+## 頁面（底部選單）
+首頁｜當月記帳｜需求｜當年度歷史｜固定花費｜設定；右下 ＋ → 新增記帳／新增需求
+
+## 資料結構（Firestore `families/{FAMILY_ID}`）
+```
+families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM",amount}] }
+  entries/{id}   { name, amount, cat:"food|clothes|home|transport|fun|other", date:"YYYY-MM-DD",
+                   fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId? }
+  needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, entryId? }
+  fixed/{id}     { name, amount, bearerId, cycle:"monthly|bimonthly|quarterly|halfyear|yearly", note, order }
+  fixedPays/{id} { fixedId, period:"YYYY-MM"（歸屬月）, paidDate:"YYYY-MM-DD"（實際繳費日）, amount, bearerId, note }
+```
+家人姓名只存在 Firestore 的 payers（使用者自己輸入），不寫進程式碼。
+
+## 安全
+- 白名單用 Firebase UID（`ALLOWED_UIDS`＋`firestore.rules`，兩邊要一致），不用 Email（個資）
+- 新家人：登入一次 → 畫面顯示 UID → 傳給使用者 → 加進兩個檔案 → 重新部署、發布規則
+- 刪除一律頁內二次確認，不用 `confirm()`
+
+## 檔案
+- `src/store.js` 資料讀寫與計算（餘額、累積）集中在這
+- `src/ui/views.js` 各頁；`src/ui/forms.js` 表單；`src/charts.js` 圖表；`src/main.js` 路由與事件、登入

@@ -1,0 +1,21 @@
+// Firebase web config — these values are public identifiers, not secrets.
+// Copy them from Firebase console → Project settings → Your apps → SDK setup → Config.
+// While apiKey is empty the app runs in local-only mode (data stays in this browser).
+export const firebaseConfig = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: "",
+};
+
+// Family members who may use this app: Firebase user IDs (UID, not personal data).
+// firestore.rules must list the same UIDs.
+// A new member signs in once, the app shows their UID, then add it here.
+export const ALLOWED_UIDS = [];
+
+// All family data lives under families/{FAMILY_ID}
+export const FAMILY_ID = "main";
+
+export const isFirebaseConfigured = () => Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);

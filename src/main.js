@@ -1,0 +1,197 @@
+// App entry: rendering, bottom-nav routing, delegated page events and login
+import "./styles.css";
+import * as store from "./store.js";
+import { state } from "./store.js";
+import { addMonths } from "./dates.js";
+import { uid } from "./utils.js";
+import { UI, session, setChart, setRenderer } from "./ui/state.js";
+import { isFirebaseConfigured, FAMILY_ID } from "./firebase-config.js";
+import { vGate } from "./ui/gate.js";
+import { vSetup, vHome, vMonth, vNeeds, vYear, vFixed, vSettings } from "./ui/views.js";
+import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
+import { openAddMenu, formEntry, formNeed, needDone, formFixed, formPay } from "./ui/forms.js";
+import { initTheme, setTheme } from "./theme.js";
+
+const main = document.getElementById("main");
+const VIEWS = { home: vHome, month: vMonth, needs: vNeeds, year: vYear, fixed: vFixed, settings: vSettings };
+
+function renderSync() {
+  let on = false, txt;
+  if (session.gate) txt = "尚未登入";
+  else if (state.mode === "local") txt = isFirebaseConfigured() ? "連線中…" : "本機模式・家人還看不到";
+  else if (!state.ready) txt = "連線中…";
+  else if (state.online) { on = true; txt = "已同步・全家共用"; }
+  else txt = "離線中・恢復連線後自動同步";
+  document.getElementById("sync").innerHTML = `<span class="dot ${on ? "on" : ""}"></span><span>${txt}</span>`;
+}
+
+function render() {
+  renderSync();
+  document.body.classList.toggle("gated", !!session.gate);
+  if (session.gate) {
+    main.innerHTML = vGate();
+    return;
+  }
+  document.querySelectorAll("nav.tabs button").forEach((b) => {
+    const on = b.dataset.tab === UI.tab;
+    b.classList.toggle("on", on);
+    on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  });
+  if (!state.ready) {
+    main.innerHTML = `<div class="view"><div class="card empty">正在讀取資料…</div></div>`;
+    return;
+  }
+  const setupNeeded = !state.settings.initialized;
+  document.body.classList.toggle("setup", setupNeeded);
+  main.innerHTML = setupNeeded ? vSetup() : (VIEWS[UI.tab] || vHome)();
+}
+setRenderer(render);
+
+function go(tab) {
+  UI.tab = tab;
+  if (tab !== "fixed") UI.fixedId = null;
+  window.scrollTo(0, 0);
+  render();
+}
+
+/* ---------- page events ---------- */
+main.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.tab) return go(d.tab);
+  if (d.entry) return formEntry(d.entry);
+  if (d.pay) return formPay(store.get("fixedPays", d.pay)?.fixedId, d.pay);
+  if (d.fixed) {
+    UI.fixedId = d.fixed;
+    return go("fixed");
+  }
+  if (d.needEdit) return formNeed(d.needEdit);
+  if (d.needDone) return needDone(d.needDone);
+  if (d.needUndo) {
+    const n = store.get("needs", d.needUndo);
+    return n && attempt(store.put("needs", n.id, { ...n, done: false, doneAt: null }));
+  }
+
+  switch (d.act) {
+    case "login":
+      session.error = "";
+      return session.signIn?.().catch(() => {
+        session.error = "登入失敗，請再試一次";
+        render();
+      });
+    case "logout":
+      return session.logOut?.();
+    case "copyUid":
+      return navigator.clipboard?.writeText(session.user?.uid || "").then(() => toast("已複製"), () => toast("請長按 ID 手動複製"));
+    case "setup": {
+      const amt = +val("setupAmt");
+      if (!(amt >= 0) || val("setupAmt") === "") return toast("請輸入每月可用金流");
+      store.initFamily(amt);
+      return toast("完成！可以開始記帳了");
+    }
+    case "chart":
+      setChart(d.type);
+      return render();
+    case "month":
+      UI.month = addMonths(UI.month, +d.step);
+      return render();
+    case "year":
+      UI.year = String(+UI.year + +d.step);
+      return render();
+    case "fund":
+      UI.fund = d.fund;
+      return render();
+    case "needTab":
+      UI.needTab = d.v;
+      return render();
+    case "addEntry":
+      return formEntry();
+    case "addNeed":
+      return formNeed();
+    case "addFixed":
+      return formFixed();
+    case "editFixed":
+      return formFixed(d.id);
+    case "addPay":
+      return formPay(d.id);
+    case "backFixed":
+      UI.fixedId = null;
+      return render();
+    case "theme":
+      setTheme(d.v);
+      return render();
+    case "addAllowance": {
+      const from = val("alFrom"), amt = val("alAmt");
+      if (!from || amt === "" || !(+amt >= 0)) return toast("請選月份並輸入金額");
+      const rest = (state.settings.allowances || []).filter((a) => a.from !== from);
+      attempt(store.setSettings({ allowances: [...rest, { id: uid(), from, amount: +amt }] }));
+      return toast("已調整每月金流");
+    }
+    case "delAllowance":
+      if (!armed(t, "確認")) return;
+      return attempt(store.setSettings({ allowances: (state.settings.allowances || []).filter((a) => a.id !== d.id) }));
+    case "addPayer": {
+      const name = val("newPayer");
+      if (!name) return toast("請輸入名稱");
+      return attempt(store.setSettings({ payers: [...store.payers(), { id: uid(), name }] }));
+    }
+    case "delPayer":
+      if (!armed(t, "確認")) return;
+      return attempt(store.setSettings({ payers: store.payers().filter((p) => p.id !== d.id) }));
+  }
+});
+
+// Rename a payer when the input loses focus
+main.addEventListener("change", (e) => {
+  const id = e.target.dataset?.payerName;
+  if (!id) return;
+  const name = e.target.value.trim();
+  if (!name) return render();
+  attempt(store.setSettings({ payers: store.payers().map((p) => (p.id === id ? { ...p, name } : p)) }));
+  toast("已更新名稱");
+});
+
+document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+document.getElementById("fab").onclick = () => (state.settings.initialized ? openAddMenu() : toast("請先完成開始設定"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeSheet();
+});
+
+/* ---------- boot ---------- */
+initTheme();
+store.subscribe(render);
+store.onError((err) => toast(err.message));
+render();
+
+async function startCloud() {
+  // Firebase is loaded only when configured, so local mode stays light
+  const [fb, fs] = await Promise.all([import("./firebase.js"), import("firebase/firestore")]);
+  session.signIn = fb.signIn;
+  session.logOut = fb.logOut;
+  fb.watchAuth((user) => {
+    session.user = user;
+    if (!user) {
+      store.stopCloud();
+      session.gate = "login";
+    } else if (!fb.isAllowed(user)) {
+      // Signed in but not on the family list yet: show the UID to pass on
+      store.stopCloud();
+      session.gate = "pending";
+    } else {
+      session.gate = null;
+      store.startCloud({ fs, db: fb.db, familyId: FAMILY_ID });
+    }
+    render();
+  });
+}
+
+if (isFirebaseConfigured()) {
+  startCloud().catch(() => {
+    session.gate = "login";
+    session.error = "無法連線到 Firebase，請檢查網路後重新整理";
+    render();
+  });
+} else {
+  store.startLocal();
+}
