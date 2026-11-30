@@ -2,12 +2,12 @@
 // Copy them from Firebase console → Project settings → Your apps → SDK setup → Config.
 // While apiKey is empty the app runs in local-only mode (data stays in this browser).
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
+  apiKey: "AIzaSyA7cNOw1-lCLf2yJlW_HUeSdJSl84kGgss",
+  authDomain: "sister-wallet.firebaseapp.com",
+  projectId: "sister-wallet",
+  storageBucket: "sister-wallet.firebasestorage.app",
+  messagingSenderId: "196322120868",
+  appId: "1:196322120868:web:8a3c911ec212b340f7c231",
 };
 
 // Family members who may use this app: Firebase user IDs (UID, not personal data).
