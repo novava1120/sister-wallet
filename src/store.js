@@ -223,10 +223,15 @@ export const myPayerId = () => (state.settings.members || {})[myUid()] || "";
 export const setMe = (payerId) => setSettings({ members: { ...(state.settings.members || {}), [myUid()]: payerId } });
 
 // Display name for an account UID ("" when unknown, e.g. local mode)
+// Everyone who can sign in: the payers plus the sister (she records spending but is not a payer)
+export const SISTER = { id: "sister", name: "妹妹" };
+export const identities = () => [...payers(), SISTER];
+
 export function whoName(accountUid) {
   if (!accountUid) return "";
   const pid = (state.settings.members || {})[accountUid];
-  return pid ? payerName(pid) : "家人";
+  if (!pid) return "家人";
+  return pid === SISTER.id ? SISTER.name : payerName(pid);
 }
 
 /* ---------- fixed-cost schedule ---------- */

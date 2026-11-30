@@ -1,5 +1,5 @@
 // Page renderers. Each returns an HTML string; clicks are handled in main.js via data-* attributes.
-import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId } from "../store.js";
+import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
 import { thisMonth, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
 import { esc, money, sum, safeUrl, maskEmail } from "../utils.js";
@@ -41,7 +41,7 @@ const statusHtml = (f) => {
 const whoAmICard = () => state.mode === "cloud" && payers().length && !myPayerId()
   ? `<section class="card tip"><h2>你是哪一位？</h2>
       <p class="hint">選一次就好，之後你新增或修改的紀錄會標上你的名字，讓大家知道是誰記的。</p>
-      <div class="chips">${payers().map((p) => `<button class="chip" data-act="setMe" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+      <div class="chips">${identities().map((p) => `<button class="chip" data-act="setMe" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
     </section>`
   : "";
 
@@ -308,7 +308,7 @@ export function vSettings() {
     ? `<section class="card">
         <div class="ch"><h2>我是誰</h2></div>
         <p class="hint">這個帳號新增或修改的紀錄，會標上這個名字。</p>
-        <select data-me aria-label="我是誰"><option value="">（還沒選）</option>${payers().map((p) => `<option value="${esc(p.id)}" ${p.id === myPayerId() ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+        <select data-me aria-label="我是誰"><option value="">（還沒選）</option>${identities().map((p) => `<option value="${esc(p.id)}" ${p.id === myPayerId() ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
       </section>`
     : "";
 
