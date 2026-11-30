@@ -14,7 +14,7 @@
 ### 未完成 / 卡住
 - 使用者需在 Firebase 發布安全規則、加入授權網域 novava1120.github.io
 - 雲端模式的「誰記的」需登入後實測（本機模式沒有帳號，會顯示空白）
-- 尚未 push 到 GitHub（🔴 等使用者同意）
+- 2026-11-30 使用者同意後已 push，GitHub Actions 部署成功，https://novava1120.github.io/sister-wallet/ 可開啟登入畫面（剛部署時曾有一次 CDN 503，重新整理即正常）
 
 ### 下一步
 - 使用者同意後 push → GitHub Actions 部署 → 手機開 https://novava1120.github.io/sister-wallet/ 測試
