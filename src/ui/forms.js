@@ -1,8 +1,8 @@
 // Add / edit forms shown in the bottom sheet
 import * as store from "../store.js";
-import { payers, get, paysOf } from "../store.js";
+import { payers, get, paysOf, whoName } from "../store.js";
 import { CATS, UNITS, CYCLES } from "../constants.js";
-import { today, thisMonth } from "../dates.js";
+import { today, thisMonth, fmtDate } from "../dates.js";
 import { esc } from "../utils.js";
 import { sheet, closeSheet, toast, attempt, confirmBtn, val } from "./sheet.js";
 import { UI, rerender } from "./state.js";
@@ -38,6 +38,22 @@ const num = (id) => {
   return v === "" ? 0 : Math.round(+v * 100) / 100;
 };
 
+// "姐姐 新增於 2026/11/29 SUN 14:05・媽媽 修改於 …" (cloud mode only)
+function audit(doc) {
+  if (!doc?.createdBy && !doc?.updatedBy) return "";
+  const at = (ms) => {
+    if (!ms) return "";
+    const d = new Date(ms);
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(d);
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+    return `${fmtDate(date)} ${time}`;
+  };
+  const parts = [];
+  if (doc.createdBy) parts.push(`${whoName(doc.createdBy)} 新增於 ${at(doc.createdAt)}`);
+  if (doc.updatedBy) parts.push(`${whoName(doc.updatedBy)} 最後修改於 ${at(doc.updatedAt)}`);
+  return `<p class="hint audit num">${esc(parts.join("・"))}</p>`;
+}
+
 const footer = (editing, delLabel = "刪除") => `<div class="acts">
   ${editing ? `<button class="btn ghost danger" id="fDel">${delLabel}</button>` : ""}
   <button class="btn" id="fSave">儲存</button></div>`;
@@ -67,12 +83,14 @@ export function formEntry(id = null, preset = {}, onSaved) {
       ${field("日期", `<input id="fDate" type="date" value="${esc(e.date)}">`)}
     </div>
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], e.pay || "cash", payerSelect("fPayer", e.payerId))}
+    ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：同學聚餐，3 人平分">${esc(e.note)}</textarea>`)}
+    ${id ? audit(e) : ""}
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
     document.getElementById("fSave").onclick = () => {
       const doc = {
         name: val("fName"), amount: num("fAmt"), cat: val("fCat"), date: val("fDate"),
-        fund: radio("fund"), pay: radio("pay"),
+        fund: radio("fund"), pay: radio("pay"), note: val("fNote"),
       };
       doc.bearerId = doc.fund === "payer" ? val("fBearer") : "";
       doc.payerId = doc.pay === "payer" ? val("fPayer") : "";
@@ -83,7 +101,7 @@ export function formEntry(id = null, preset = {}, onSaved) {
       const needId = e.needId || preset.needId;
       if (needId) doc.needId = needId;
       if (id) {
-        attempt(store.put("entries", id, { ...doc, createdAt: e.createdAt }));
+        attempt(store.put("entries", id, doc));
       } else {
         const newId = store.add("entries", doc);
         onSaved?.(newId);
@@ -116,6 +134,7 @@ export function formNeed(id = null) {
     ${field("網址（選填）", `<input id="fUrl" type="url" inputmode="url" value="${esc(n.url)}" placeholder="https://">`)}
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], n.pay || "cash", payerSelect("fPayer", n.payerId, true))}
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300">${esc(n.note)}</textarea>`)}
+    ${id ? audit(n) : ""}
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
     document.getElementById("fSave").onclick = () => {
@@ -208,13 +227,14 @@ export function formPay(fixedId, payId = null) {
     ${field("金額（NT$）", `<input id="fAmt" type="number" inputmode="decimal" min="0" value="${p.amount ?? ""}">`)}
     ${field("負擔人", payerSelect("fBearer", p.bearerId, true))}
     ${field("備註（選填）", `<input id="fNote" value="${esc(p.note)}" maxlength="100">`)}
+    ${payId ? audit(p) : ""}
     <p class="hint">例：10 月的手機費在 11/05 才繳 → 歸屬月份選 10 月，繳費日選 11/05。</p>
     ${footer(!!payId)}`, () => {
     document.getElementById("fSave").onclick = () => {
       const doc = { fixedId: p.fixedId || fixedId, period: val("fPeriod"), paidDate: val("fPaid"), amount: num("fAmt"), bearerId: val("fBearer"), note: val("fNote") };
       if (!doc.period || !doc.paidDate) return toast("請填歸屬月份和繳費日");
       if (!(doc.amount > 0)) return toast("請輸入金額");
-      if (payId) attempt(store.put("fixedPays", payId, { ...doc, createdAt: p.createdAt }));
+      if (payId) attempt(store.put("fixedPays", payId, doc));
       else store.add("fixedPays", doc);
       closeSheet();
       toast("已記錄");

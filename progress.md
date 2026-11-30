@@ -1,5 +1,28 @@
 # 家用金流 — 進度紀錄
 
+## 2026-11-30 14:30（台灣時間）— Claude Code
+### 完成
+- 填入 Firebase 設定碼（專案 sister-wallet）、姐姐的 UID 加入 `ALLOWED_UIDS` 與 `firestore.rules`；設定 GitHub 遠端 novava1120/sister-wallet（尚未 push）
+- 安全檢查：commit 皆為 noreply 信箱；兩專案 .gitignore 補排除服務帳號金鑰與 settings.local.json
+- 新功能（使用者選 1、2、4＋選單）：
+  - 每筆紀錄記錄 createdBy／updatedBy（UID），設定「我是誰」把帳號對應到負擔人；列表顯示「姐姐記」，編輯畫面顯示誰新增／最後修改與時間
+  - 固定花費依週期計算：本月已繳／本月待繳／待繳（應繳 YYYY/MM，紅字）／下次 YYYY/MM／尚無繳費紀錄
+  - 記帳新增備註欄，列表第二行顯示
+  - 設定移到右上角齒輪，底部選單剩 5 格、字放大
+- 實測：Node 測試週期狀態與誰新增邏輯；瀏覽器（暫時切本機模式、測完已還原）測首頁、記帳備註、固定花費狀態、設定齒輪；build 成功
+
+### 未完成 / 卡住
+- 使用者需在 Firebase 發布安全規則、加入授權網域 novava1120.github.io
+- 雲端模式的「誰記的」需登入後實測（本機模式沒有帳號，會顯示空白）
+- 尚未 push 到 GitHub（🔴 等使用者同意）
+
+### 下一步
+- 使用者同意後 push → GitHub Actions 部署 → 手機開 https://novava1120.github.io/sister-wallet/ 測試
+- 妹妹、爸媽登入取得 UID → 加入名單 → 重新部署＋重新發布規則
+
+### 需要人類決策
+- 同意 push
+
 ## 2026-11-29 22:30（台灣時間）— Claude Code
 ### 完成
 - 建立獨立專案 `Desktop\family-wallet`（Vite＋vanilla JS，🟡 新套件：vite、firebase@13）

@@ -1,5 +1,5 @@
 // Page renderers. Each returns an HTML string; clicks are handled in main.js via data-* attributes.
-import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get } from "../store.js";
+import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
 import { thisMonth, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
 import { esc, money, sum, safeUrl, maskEmail } from "../utils.js";
@@ -12,10 +12,11 @@ const fundText = (e) => (e.fund === "allowance" ? "從金流扣" : `${payerName(
 const payText = (x) => (x.pay === "payer" ? `${payerName(x.payerId)}付款` : x.pay === "cash" ? "現金" : "");
 
 function entryRow(e, withDate = false) {
-  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e)].filter(Boolean).join("・");
+  const who = whoName(e.createdBy);
+  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), who ? `${who}記` : ""].filter(Boolean).join("・");
   return `<button class="row" data-entry="${esc(e.id)}">
     <span class="tag" style="--tc:${catColor(e.cat)}">${esc(catLabel(e.cat))}</span>
-    <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small></span>
+    <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>
     <span class="amt num ${e.fund === "allowance" ? "" : "muted"}">${money(e.amount)}</span>
   </button>`;
 }
@@ -28,6 +29,21 @@ const monthNav = (label, act) => `<div class="mnav">
 // Big number with a small "NT$" so long amounts still fit three-across on phones
 const stat = (label, value, cls = "") =>
   `<div class="stat ${cls}"><span>${label}</span><b class="num">${money(value).replace("NT$", "<small>NT$</small>")}</b></div>`;
+
+// Fixed-cost status with colour: paid = ok, due/overdue = warn, otherwise muted
+const statusHtml = (f) => {
+  const st = fixedStatus(f);
+  const cls = st.kind === "paid" ? "ok" : st.kind === "due" || st.kind === "overdue" ? "warnt" : "muted";
+  return `<span class="${cls}">${esc(st.text)}</span>`;
+};
+
+// Asks a signed-in family member which payer they are (once per account)
+const whoAmICard = () => state.mode === "cloud" && payers().length && !myPayerId()
+  ? `<section class="card tip"><h2>你是哪一位？</h2>
+      <p class="hint">選一次就好，之後你新增或修改的紀錄會標上你的名字，讓大家知道是誰記的。</p>
+      <div class="chips">${payers().map((p) => `<button class="chip" data-act="setMe" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+    </section>`
+  : "";
 
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 
@@ -56,14 +72,14 @@ export function vHome() {
 
   const fixed = fixedSorted();
   const fixedRows = fixed.map((f) => {
-    const paid = paysOf(f.id).find((p) => p.period === ym);
     return `<button class="row" data-fixed="${esc(f.id)}">
       <span class="rl"><b>${esc(f.name)}</b><small>${esc(payerName(f.bearerId))}・${esc(cycleLabel(f.cycle))}</small></span>
-      <span class="rr"><b class="num">${money(f.amount)}</b><small class="${paid ? "ok" : "muted"}">${paid ? `本月已繳 ${esc(paid.paidDate.slice(5).replace("-", "/"))}` : "本月未記錄"}</small></span>
+      <span class="rr"><b class="num">${money(f.amount)}</b><small>${statusHtml(f)}</small></span>
     </button>`;
   }).join("");
 
   return `<div class="view">
+    ${whoAmICard()}
     <section class="card hero">
       <div class="ch"><h2>本月金流</h2><span class="num muted">${fmtMonth(ym)}</span></div>
       <div class="stats">
@@ -128,7 +144,8 @@ export function vNeeds() {
   const list = UI.needTab === "done" ? done : open;
   const card = (n) => {
     const url = safeUrl(n.url);
-    const meta = [n.qty ? `${n.qty} ${n.unit || "個"}` : "", payText(n)].filter(Boolean).join("・");
+    const who = whoName(n.createdBy);
+    const meta = [n.qty ? `${n.qty} ${n.unit || "個"}` : "", payText(n), who ? `${who}提出` : ""].filter(Boolean).join("・");
     return `<section class="card need ${n.done ? "done" : ""}">
       <div class="nh"><span class="tag" style="--tc:${catColor(n.cat)}">${esc(catLabel(n.cat))}</span><b>${esc(n.name)}</b><span class="num amt">${n.est ? "約 " + money(n.est) : ""}</span></div>
       ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
@@ -224,20 +241,18 @@ function payRow(p, withName = false) {
 /* ---------- 固定花費 ---------- */
 export function vFixed() {
   if (UI.fixedId) return vFixedDetail(UI.fixedId);
-  const ym = thisMonth();
   const list = fixedSorted();
   return `<div class="view">
     <div class="ch top"><h2 class="pad">固定花費</h2><button class="btn sm" data-act="addFixed">＋ 固定項目</button></div>
     ${list.map((f) => {
       const paid = paysOf(f.id)[0];
-      const thisPaid = paysOf(f.id).find((p) => p.period === ym);
       return `<button class="card fixed" data-fixed="${esc(f.id)}">
         <div class="nh"><b>${esc(f.name)}</b><span class="num amt">${money(f.amount)}</span></div>
         <div class="grid2">
           <span><small>目前負擔人</small>${esc(payerName(f.bearerId))}</span>
           <span><small>週期</small>${esc(cycleLabel(f.cycle))}</span>
           <span><small>最近繳費</small><span class="num">${paid ? esc(fmtDate(paid.paidDate)) : "—"}</span></span>
-          <span><small>本月</small><span class="${thisPaid ? "ok" : "muted"}">${thisPaid ? "已記錄" : "未記錄"}</span></span>
+          <span><small>狀態</small>${statusHtml(f)}</span>
         </div>
         ${f.note ? `<p class="note">${esc(f.note)}</p>` : ""}
         <span class="more">查看歷史費用 ›</span>
@@ -262,7 +277,7 @@ function vFixedDetail(id) {
         <span><small>目前負擔人</small>${esc(payerName(f.bearerId))}</span>
         <span><small>週期</small>${esc(cycleLabel(f.cycle))}</span>
         <span><small>累計已繳</small><span class="num">${money(sum(pays, (p) => p.amount))}</span></span>
-        <span><small>繳費次數</small><span class="num">${pays.length}</span></span>
+        <span><small>狀態</small>${statusHtml(f)}</span>
       </div>
       ${f.note ? `<p class="note">${esc(f.note)}</p>` : ""}
       <div class="acts left"><button class="btn sm" data-act="addPay" data-id="${esc(id)}">＋ 記錄繳費</button><button class="btn ghost sm" data-act="editFixed" data-id="${esc(id)}">編輯項目</button></div>
@@ -289,7 +304,17 @@ export function vSettings() {
        <div class="acts left"><button class="btn ghost sm" data-act="copyUid">複製我的 ID</button><button class="btn ghost sm" data-act="logout">登出</button></div>`
     : `<div class="tip warn">目前是<b>本機模式</b>：資料只存在這台電腦的瀏覽器，家人還看不到。設定好 Firebase 後才會變成大家共用、即時同步。</div>`;
 
+  const me = state.mode === "cloud"
+    ? `<section class="card">
+        <div class="ch"><h2>我是誰</h2></div>
+        <p class="hint">這個帳號新增或修改的紀錄，會標上這個名字。</p>
+        <select data-me aria-label="我是誰"><option value="">（還沒選）</option>${payers().map((p) => `<option value="${esc(p.id)}" ${p.id === myPayerId() ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+      </section>`
+    : "";
+
   return `<div class="view">
+    <h2 class="pad">設定</h2>
+    ${me}
     <section class="card">
       <div class="ch"><h2>每月可用金流</h2></div>
       <p class="hint">金額會從設定的月份起套用，之後的月份沿用，直到下一次調整。累積餘額從最早的設定月份開始計算。</p>

@@ -35,6 +35,7 @@ function render() {
   document.querySelectorAll("nav.tabs button").forEach((b) => {
     const on = b.dataset.tab === UI.tab;
     b.classList.toggle("on", on);
+    document.getElementById("setbtn").classList.toggle("on", UI.tab === "settings");
     on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   });
   if (!state.ready) {
@@ -105,6 +106,9 @@ main.addEventListener("click", (e) => {
     case "needTab":
       UI.needTab = d.v;
       return render();
+    case "setMe":
+      attempt(store.setMe(d.id));
+      return toast("已設定，之後的紀錄會標上你的名字");
     case "addEntry":
       return formEntry();
     case "addNeed":
@@ -144,6 +148,10 @@ main.addEventListener("click", (e) => {
 
 // Rename a payer when the input loses focus
 main.addEventListener("change", (e) => {
+  if (e.target.matches("[data-me]")) {
+    attempt(store.setMe(e.target.value));
+    return toast("已更新");
+  }
   const id = e.target.dataset?.payerName;
   if (!id) return;
   const name = e.target.value.trim();
@@ -153,6 +161,7 @@ main.addEventListener("change", (e) => {
 });
 
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+document.getElementById("setbtn").onclick = () => go("settings");
 document.getElementById("fab").onclick = () => (state.settings.initialized ? openAddMenu() : toast("請先完成開始設定"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeSheet();
@@ -180,7 +189,7 @@ async function startCloud() {
       session.gate = "pending";
     } else {
       session.gate = null;
-      store.startCloud({ fs, db: fb.db, familyId: FAMILY_ID });
+      store.startCloud({ fs, db: fb.db, familyId: FAMILY_ID, uid: user.uid });
     }
     render();
   });

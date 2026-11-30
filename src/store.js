@@ -3,7 +3,7 @@
 //   local: localStorage (before Firebase is configured; single device only)
 //   cloud: Firestore families/{FAMILY_ID}/..., shared by every family member, live via onSnapshot
 import { uid, sum } from "./utils.js";
-import { thisMonth, monthsBetween } from "./dates.js";
+import { thisMonth, monthsBetween, addMonths } from "./dates.js";
 import { DEFAULT_FIXED, DEFAULT_PAYERS } from "./constants.js";
 
 const KEY = "fw.data.v1";
@@ -88,12 +88,12 @@ function friendly(err) {
   return new Error("雲端同步失敗，請稍後再試");
 }
 
-export function startCloud({ fs, db, familyId }) {
+export function startCloud({ fs, db, familyId, uid: userId }) {
   stopCloud();
   window.removeEventListener("storage", onStorage);
   reset();
   state.mode = "cloud";
-  cloud = { fs, db, fid: familyId, unsubs: [] };
+  cloud = { fs, db, fid: familyId, uid: userId, unsubs: [] };
   emit();
 
   let pending = COLS.length + 1;
@@ -139,9 +139,12 @@ export function stopCloud() {
 /* ---------- shared API ---------- */
 export const get = (col, id) => state[col].find((x) => x.id === id);
 
+// Signed-in account (cloud mode) — recorded on each change so everyone can see who did it
+const actor = () => cloud?.uid || null;
+
 export function add(col, data) {
   const id = uid();
-  const doc = { ...data, createdAt: Date.now() };
+  const doc = { ...data, createdAt: Date.now(), createdBy: actor() };
   if (state.mode === "cloud") send(cloud.fs.setDoc(cref(col, id), doc));
   else mutate(() => (state[col] = [...state[col], { ...doc, id }]));
   return id;
@@ -149,7 +152,15 @@ export function add(col, data) {
 
 export function put(col, id, data) {
   const { id: _, ...rest } = data;
-  const doc = { ...rest, updatedAt: Date.now() };
+  // Keep who/when it was first created, even if the caller did not pass it along
+  const prev = get(col, id) || {};
+  const doc = {
+    ...rest,
+    createdAt: rest.createdAt ?? prev.createdAt ?? null,
+    createdBy: rest.createdBy ?? prev.createdBy ?? null,
+    updatedAt: Date.now(),
+    updatedBy: actor(),
+  };
   if (state.mode === "cloud") return send(cloud.fs.setDoc(cref(col, id), doc));
   mutate(() => {
     const next = { ...doc, id };
@@ -204,3 +215,33 @@ export const cumulative = (ym = thisMonth()) => sum(monthsBetween(startMonth(), 
 export const fixedSorted = () => [...state.fixed].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (a.createdAt || 0) - (b.createdAt || 0));
 export const paysOf = (fixedId) =>
   state.fixedPays.filter((p) => p.fixedId === fixedId).sort((a, b) => (b.paidDate || "").localeCompare(a.paidDate || ""));
+
+/* ---------- who did it ---------- */
+// settings.members maps a signed-in account (UID) to a payer, e.g. { "<uid>": "<payerId>" }
+export const myUid = () => cloud?.uid || null;
+export const myPayerId = () => (state.settings.members || {})[myUid()] || "";
+export const setMe = (payerId) => setSettings({ members: { ...(state.settings.members || {}), [myUid()]: payerId } });
+
+// Display name for an account UID ("" when unknown, e.g. local mode)
+export function whoName(accountUid) {
+  if (!accountUid) return "";
+  const pid = (state.settings.members || {})[accountUid];
+  return pid ? payerName(pid) : "家人";
+}
+
+/* ---------- fixed-cost schedule ---------- */
+const CYCLE_MONTHS = { monthly: 1, bimonthly: 2, quarterly: 3, halfyear: 6, yearly: 12 };
+
+// Status of a fixed cost for month `ym`, based on the last paid period and the cycle:
+//   paid (this month recorded) | due (due this month) | overdue (an earlier period unpaid) | later | none (no record yet)
+export function fixedStatus(f, ym = thisMonth()) {
+  const pays = paysOf(f.id);
+  const paidNow = pays.find((p) => p.period === ym);
+  if (paidNow) return { kind: "paid", text: `本月已繳 ${paidNow.paidDate.slice(5).replace("-", "/")}` };
+  if (!pays.length) return { kind: "none", text: "尚無繳費紀錄" };
+  const last = pays.map((p) => p.period).sort().pop();
+  const next = addMonths(last, CYCLE_MONTHS[f.cycle] || 1);
+  if (next === ym) return { kind: "due", text: "本月待繳" };
+  if (next < ym) return { kind: "overdue", text: `待繳（應繳 ${next.replace("-", "/")}）` };
+  return { kind: "later", text: `下次 ${next.replace("-", "/")}` };
+}

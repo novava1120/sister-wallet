@@ -42,7 +42,11 @@ p { margin: 8px 0; }
 [hidden] { display: none !important; }
 
 .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; padding-top: env(safe-area-inset-top); }
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 2px 10px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 2px 10px; }
+.setbtn { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: grid; place-items: center; flex: none; }
+.setbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.setbtn.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+body.gated .setbtn { display: none; }
 .brand { font-size: 20px; font-weight: 700; letter-spacing: .04em; }
 .sync { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .6; }
@@ -100,6 +104,9 @@ p { margin: 8px 0; }
 .rr { display: grid; text-align: right; }
 .rr b { font-weight: 600; }
 .ok { color: var(--ok) !important; }
+.warnt { color: var(--neg); font-weight: 500; }
+.rl .rnote { color: var(--ink); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.audit { margin: 0 0 4px; font-size: 12px; }
 .amt { font-weight: 600; white-space: nowrap; }
 .amt.muted { color: var(--muted); }
 .amt.big { font-size: 20px; }
@@ -218,13 +225,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent2); o
 }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(6, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line); padding: 6px max(4px, calc(50% - 360px)) calc(6px + env(safe-area-inset-bottom));
 }
 .tabs button { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--muted); min-width: 0; }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.tabs span { font-size: 11px; white-space: nowrap; }
+.tabs span { font-size: 12px; white-space: nowrap; }
 .tabs button.on { color: var(--accent); }
 .tabs button.on span { font-weight: 700; }
 body.gated .tabs, body.gated .fab, body.setup .fab { display: none; }
