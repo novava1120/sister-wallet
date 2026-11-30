@@ -15,6 +15,7 @@ export const firebaseConfig = {
 // A new member signs in once, the app shows their UID, then add it here.
 export const ALLOWED_UIDS = [
   "F1kZJBipvcSvcWCEX2MoOhjp1JA2", // 姐姐
+  "PloCaUM7cRb13U4nPTdwRiTH3MF2", // 妹妹
 ];
 
 // All family data lives under families/{FAMILY_ID}
