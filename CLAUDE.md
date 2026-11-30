@@ -46,6 +46,13 @@ families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM"
 - 白名單用 Firebase UID（`ALLOWED_UIDS`＋`firestore.rules`，兩邊要一致），不用 Email（個資）
 - 新家人：登入一次 → 畫面顯示 UID → 傳給使用者 → 加進兩個檔案 → 重新部署、發布規則
 - 刪除一律頁內二次確認，不用 `confirm()`
+- 使用者 2026-11-30 要求的防護清單：
+  - Git 作者一律用 GitHub noreply 信箱（本 repo 已設定；全域沒有設定 email，新 repo 要記得設）
+  - `.gitignore` 已排除 `.env*`、`.claude/settings.local.json`、服務帳號金鑰（`*-firebase-adminsdk-*.json` 等）、`.csv/.xlsx`、log
+  - **不建立、不使用 Firebase 服務帳號金鑰**：網頁只用公開的網頁設定碼，資料由 `firestore.rules` 保護；Claude 不直接連 Firestore 讀寫正式資料
+  - 測試只用假資料（本機模式或瀏覽器測試資料，用完清除），不碰家人的真實紀錄
+  - push、部署、發布安全規則、改 Firebase／GitHub 設定都先問使用者（🔴）
+  - `firestore.rules` 預設只放 `PASTE_UID_1` 佔位：未填 UID 前任何人都讀寫不到
 
 ## 檔案
 - `src/store.js` 資料讀寫與計算（餘額、累積）集中在這
