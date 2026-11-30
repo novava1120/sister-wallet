@@ -1,5 +1,22 @@
 # 家用金流 — 進度紀錄
 
+## 2026-11-30 11:10（台灣時間）— Claude Code
+### 完成
+- 手機登入失敗（iPhone Safari 跳轉登入出現 missing initial state）：改為只用彈出視窗登入；LINE 內建瀏覽器自動加 ?openExternalBrowser=1 改用外部瀏覽器；登入錯誤改中文提示
+- 使用者手機登入成功、顯示「已同步・全家共用」
+- 「你是哪一位？」加入妹妹（只是登入身分，不列入負擔人）
+- 皆已 push，GitHub Actions 部署成功，線上版已確認包含新功能
+
+### 未完成 / 卡住
+- 「誰記的」雲端實測待使用者確認
+- LINE 自動跳外部瀏覽器尚未在實機驗證
+
+### 下一步
+- 妹妹、爸媽登入取得 UID → 加入 ALLOWED_UIDS 與 firestore.rules → push＋使用者重新發布規則
+
+### 需要人類決策
+- 無
+
 ## 2026-11-30 14:30（台灣時間）— Claude Code
 ### 完成
 - 填入 Firebase 設定碼（專案 sister-wallet）、姐姐的 UID 加入 `ALLOWED_UIDS` 與 `firestore.rules`；設定 GitHub 遠端 novava1120/sister-wallet（尚未 push）
