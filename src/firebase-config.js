@@ -13,7 +13,9 @@ export const firebaseConfig = {
 // Family members who may use this app: Firebase user IDs (UID, not personal data).
 // firestore.rules must list the same UIDs.
 // A new member signs in once, the app shows their UID, then add it here.
-export const ALLOWED_UIDS = [];
+export const ALLOWED_UIDS = [
+  "F1kZJBipvcSvcWCEX2MoOhjp1JA2", // 姐姐
+];
 
 // All family data lives under families/{FAMILY_ID}
 export const FAMILY_ID = "main";
