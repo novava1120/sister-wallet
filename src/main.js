@@ -77,8 +77,8 @@ main.addEventListener("click", (e) => {
   switch (d.act) {
     case "login":
       session.error = "";
-      return session.signIn?.().catch(() => {
-        session.error = "登入失敗，請再試一次";
+      return session.signIn?.().catch((err) => {
+        session.error = err?.message || "登入失敗，請再試一次";
         render();
       });
     case "logout":
@@ -168,6 +168,17 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ---------- boot ---------- */
+// In-app browsers (LINE, Facebook, Instagram) cannot finish Google sign-in.
+// LINE supports ?openExternalBrowser=1 to reopen the page in Safari/Chrome.
+const ua = navigator.userAgent;
+const params = new URLSearchParams(location.search);
+if (/\bLine\//i.test(ua) && !params.has("openExternalBrowser")) {
+  params.set("openExternalBrowser", "1");
+  location.replace(`${location.pathname}?${params}${location.hash}`);
+}
+if (/\bLine\/|FBAN|FBAV|Instagram/i.test(ua))
+  session.error = "你正在 App 內建的瀏覽器裡，Google 登入會失敗。請按右上角選單，選「用 Safari／Chrome 開啟」。";
+
 initTheme();
 store.subscribe(render);
 store.onError((err) => toast(err.message));
