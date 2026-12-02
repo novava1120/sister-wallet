@@ -132,7 +132,11 @@ body.gated .setbtn { display: none; }
 /* needs / fixed cards */
 .nh { display: flex; align-items: center; gap: 8px; }
 .nh b, .nh h2 { flex: 1; min-width: 0; font-weight: 500; }
-.need.done { opacity: .65; }
+.need.done { opacity: .8; }
+.meta.result { color: var(--ink); }
+.meta.result b { font-weight: 600; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 12px; }
+.check input { width: 18px; height: 18px; flex: none; }
 .need.done .nh b { text-decoration: line-through; }
 .meta { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 .note { font-size: 13px; background: var(--field); border-radius: 10px; padding: 8px 10px; margin: 8px 0 0; white-space: pre-wrap; }

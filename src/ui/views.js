@@ -141,31 +141,63 @@ export function vMonth() {
 export function vNeeds() {
   const open = state.needs.filter((n) => !n.done).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const done = state.needs.filter((n) => n.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  const list = UI.needTab === "done" ? done : open;
+  const box = [...state.box].sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant"));
+  const inBox = new Set(box.map((b) => b.name));
+  const tab = UI.needTab;
+
   const card = (n) => {
     const url = safeUrl(n.url);
     const who = whoName(n.createdBy);
-    const meta = [n.qty ? `${n.qty} ${n.unit || "個"}` : "", payText(n), who ? `${who}提出` : ""].filter(Boolean).join("・");
+    // Once completed, the actual buyer below replaces the planned payment method
+    const meta = [n.qty ? `${n.qty} ${n.unit || "個"}` : "", n.done ? "" : payText(n), who ? `${who}提出` : ""].filter(Boolean).join("・");
+    // Completed: who bought it, when, actual vs estimated price
+    const result = n.done && n.boughtDate
+      ? `<p class="meta result">${esc(n.buyerId ? payerName(n.buyerId) : "妹妹自己")}購買・<span class="num">${esc(fmtDate(n.boughtDate))}</span>・實付 <b class="num">${money(n.actualAmount)}</b>${n.est ? `<span class="muted">（預估 ${money(n.est)}）</span>` : ""}</p>`
+      : "";
     return `<section class="card need ${n.done ? "done" : ""}">
-      <div class="nh"><span class="tag" style="--tc:${catColor(n.cat)}">${esc(catLabel(n.cat))}</span><b>${esc(n.name)}</b><span class="num amt">${n.est ? "約 " + money(n.est) : ""}</span></div>
+      <div class="nh"><span class="tag" style="--tc:${catColor(n.cat)}">${esc(catLabel(n.cat))}</span><b>${esc(n.name)}</b><span class="num amt">${n.done && n.actualAmount ? money(n.actualAmount) : n.est ? "約 " + money(n.est) : ""}</span></div>
       ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
+      ${result}
       ${n.note ? `<p class="note">${esc(n.note)}</p>` : ""}
       <div class="acts left">
         ${url ? `<a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">開啟網址 ↗</a>` : ""}
-        <button class="btn ghost sm" data-need-edit="${esc(n.id)}">編輯</button>
+        ${n.done ? "" : `<button class="btn ghost sm" data-need-edit="${esc(n.id)}">編輯</button>`}
+        ${inBox.has(n.name) ? "" : `<button class="btn ghost sm" data-need-box="${esc(n.id)}">存到物資箱</button>`}
         ${n.done
           ? `<button class="btn ghost sm" data-need-undo="${esc(n.id)}">改回待購買</button>`
-          : `<button class="btn sm" data-need-done="${esc(n.id)}">已購買</button>`}
+          : `<button class="btn sm" data-need-done="${esc(n.id)}">完成需求</button>`}
       </div>
     </section>`;
   };
+
+  const boxCard = (b) => {
+    const url = safeUrl(b.url);
+    const meta = [b.qty ? `常用 ${b.qty} ${b.unit || "個"}` : "", b.lastEst ? `上次預估 ${money(b.lastEst)}` : ""].filter(Boolean).join("・");
+    return `<section class="card need">
+      <div class="nh"><span class="tag" style="--tc:${catColor(b.cat)}">${esc(catLabel(b.cat))}</span><b>${esc(b.name)}</b></div>
+      ${meta ? `<p class="meta num">${esc(meta)}</p>` : ""}
+      ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
+      <div class="acts left">
+        ${url ? `<a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">開啟網址 ↗</a>` : ""}
+        <button class="btn ghost sm" data-box-edit="${esc(b.id)}">編輯</button>
+        <button class="btn sm" data-box-need="${esc(b.id)}">發需求</button>
+      </div>
+    </section>`;
+  };
+
+  const chip = (v, label, n) => `<button class="chip ${tab === v ? "on" : ""}" data-act="needTab" data-v="${v}">${label} <span class="num">${n}</span></button>`;
+  const body = tab === "box"
+    ? `<p class="hint pad">常買的東西先存在這裡，需要時按「發需求」，只要填這次的預估金額。</p>
+       ${box.map(boxCard).join("") || `<section class="card">${empty("物資箱是空的，按右上角「＋ 物資」新增")}</section>`}`
+    : tab === "done"
+      ? done.map(card).join("") || `<section class="card">${empty("還沒有已購買的需求")}</section>`
+      : `<p class="hint pad">待購買合計約 <b class="num">${money(sum(open, (n) => n.est))}</b></p>
+         ${open.map(card).join("") || `<section class="card">${empty("目前沒有需求")}</section>`}`;
+
   return `<div class="view">
-    <div class="ch top"><div class="chips">
-      <button class="chip ${UI.needTab === "open" ? "on" : ""}" data-act="needTab" data-v="open">待購買 <span class="num">${open.length}</span></button>
-      <button class="chip ${UI.needTab === "done" ? "on" : ""}" data-act="needTab" data-v="done">已購買 <span class="num">${done.length}</span></button>
-    </div><button class="btn sm" data-act="addNeed">＋ 需求</button></div>
-    ${UI.needTab === "open" ? `<p class="hint pad">待購買合計約 <b class="num">${money(sum(open, (n) => n.est))}</b></p>` : ""}
-    ${list.map(card).join("") || `<section class="card">${empty(UI.needTab === "done" ? "還沒有已購買的需求" : "目前沒有需求")}</section>`}
+    <div class="ch top"><div class="chips">${chip("open", "待購買", open.length)}${chip("done", "已購買", done.length)}${chip("box", "需求物資箱", box.length)}</div>
+      ${tab === "box" ? `<button class="btn sm" data-act="addBox">＋ 物資</button>` : `<button class="btn sm" data-act="addNeed">＋ 需求</button>`}</div>
+    ${body}
   </div>`;
 }
 

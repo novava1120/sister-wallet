@@ -9,7 +9,7 @@ import { isFirebaseConfigured, FAMILY_ID } from "./firebase-config.js";
 import { vGate } from "./ui/gate.js";
 import { vSetup, vHome, vMonth, vNeeds, vYear, vFixed, vSettings } from "./ui/views.js";
 import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
-import { openAddMenu, formEntry, formNeed, needDone, formFixed, formPay } from "./ui/forms.js";
+import { openAddMenu, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
 import { initTheme, setTheme } from "./theme.js";
 
 const main = document.getElementById("main");
@@ -70,9 +70,13 @@ main.addEventListener("click", (e) => {
   if (d.needEdit) return formNeed(d.needEdit);
   if (d.needDone) return needDone(d.needDone);
   if (d.needUndo) {
-    const n = store.get("needs", d.needUndo);
-    return n && attempt(store.put("needs", n.id, { ...n, done: false, doneAt: null }));
+    // Two-step: undoing also deletes the 記帳 entry created when it was completed
+    if (!armed(t, "再按一次（會刪除對應記帳）")) return;
+    return needUndo(d.needUndo);
   }
+  if (d.needBox) return needToBox(d.needBox);
+  if (d.boxEdit) return formBox(d.boxEdit);
+  if (d.boxNeed) return boxToNeed(d.boxNeed);
 
   switch (d.act) {
     case "login":
@@ -113,6 +117,8 @@ main.addEventListener("click", (e) => {
       return formEntry();
     case "addNeed":
       return formNeed();
+    case "addBox":
+      return formBox();
     case "addFixed":
       return formFixed();
     case "editFixed":

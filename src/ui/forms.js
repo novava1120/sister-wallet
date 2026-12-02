@@ -121,22 +121,28 @@ export function formEntry(id = null, preset = {}, onSaved) {
 }
 
 /* ---------- 需求 ---------- */
-export function formNeed(id = null) {
-  const n = id ? get("needs", id) : { qty: 1, unit: "個", cat: "other", pay: "cash" };
+// preset: values copied from a 需求物資箱 item; boxId: that item (its last estimate is updated)
+export function formNeed(id = null, preset = {}, boxId = null) {
+  const n = id ? get("needs", id) : { qty: 1, unit: "個", cat: "other", pay: "cash", ...preset };
   if (!n) return toast("找不到這個需求");
-  sheet(id ? "編輯需求" : "新增需求", `
+  const box = boxId ? get("box", boxId) : null;
+  sheet(id ? "編輯需求" : box ? `發需求・${box.name}` : "新增需求", `
     ${field("名稱", `<input id="fName" value="${esc(n.name)}" placeholder="例如：洗髮精" maxlength="60">`)}
     <div class="row2">
       ${field("數量", `<div class="qty"><input id="fQty" type="number" inputmode="numeric" min="1" value="${n.qty ?? 1}"><select id="fUnit">${UNITS.map((u) => `<option ${u === n.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>`)}
       ${field("預估金額（NT$）", `<input id="fEst" type="number" inputmode="decimal" min="0" value="${n.est ?? ""}" placeholder="0">`)}
     </div>
+    ${box?.lastEst ? `<p class="hint">上次預估 NT$${esc(box.lastEst)}，價格可能有變動，請確認後再送出。</p>` : ""}
     ${field("分類", catSelect(n.cat))}
     ${field("網址（選填）", `<input id="fUrl" type="url" inputmode="url" value="${esc(n.url)}" placeholder="https://">`)}
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], n.pay || "cash", payerSelect("fPayer", n.payerId, true))}
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300">${esc(n.note)}</textarea>`)}
+    ${!id && !box ? `<label class="check"><input type="checkbox" id="fToBox"> 同時存到需求物資箱，下次可以直接點選</label>` : ""}
     ${id ? audit(n) : ""}
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
+    // sheet() focuses the first field after mounting; move focus to the price afterwards
+    if (box) setTimeout(() => document.getElementById("fEst")?.focus(), 0);
     document.getElementById("fSave").onclick = () => {
       const url = val("fUrl");
       const doc = {
@@ -147,9 +153,15 @@ export function formNeed(id = null) {
       if (!doc.name) return toast("請輸入名稱");
       if (url && !/^https?:\/\//i.test(url)) return toast("網址要以 http:// 或 https:// 開頭");
       if (id) attempt(store.put("needs", id, { ...n, ...doc }));
-      else store.add("needs", { ...doc, done: false });
+      else {
+        store.add("needs", { ...doc, done: false, ...(boxId ? { boxId } : {}) });
+        if (box) attempt(store.put("box", boxId, { ...box, lastEst: doc.est }));
+        if (document.getElementById("fToBox")?.checked) store.add("box", boxDoc(doc));
+        UI.needTab = "open";
+      }
       closeSheet();
-      toast(id ? "已更新" : "已新增需求");
+      toast(id ? "已更新" : "已發出需求");
+      rerender();
     };
     if (id) confirmBtn(document.getElementById("fDel"), () => {
       attempt(store.del("needs", id));
@@ -159,25 +171,103 @@ export function formNeed(id = null) {
   });
 }
 
-// Mark a need as bought, optionally recording it as an entry
+// Fields kept in 需求物資箱 (no payment info: that is decided per request)
+const boxDoc = (x) => ({ name: x.name, qty: x.qty, unit: x.unit, cat: x.cat, url: x.url || "", note: x.note || "", lastEst: x.est || 0 });
+
+// Save an existing need to 需求物資箱
+export function needToBox(id) {
+  const n = get("needs", id);
+  if (!n) return;
+  store.add("box", boxDoc(n));
+  toast("已存到需求物資箱");
+}
+
+/* ---------- 需求物資箱 ---------- */
+export function formBox(id = null) {
+  const b = id ? get("box", id) : { qty: 1, unit: "個", cat: "other" };
+  if (!b) return toast("找不到這個物資");
+  sheet(id ? "編輯物資" : "新增到需求物資箱", `
+    ${field("名稱", `<input id="fName" value="${esc(b.name)}" placeholder="例如：洗髮精（大瓶）" maxlength="60">`)}
+    <div class="row2">
+      ${field("常用數量", `<div class="qty"><input id="fQty" type="number" inputmode="numeric" min="1" value="${b.qty ?? 1}"><select id="fUnit">${UNITS.map((u) => `<option ${u === b.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>`)}
+      ${field("參考金額（NT$）", `<input id="fEst" type="number" inputmode="decimal" min="0" value="${b.lastEst || ""}" placeholder="0">`)}
+    </div>
+    ${field("分類", catSelect(b.cat))}
+    ${field("網址（選填）", `<input id="fUrl" type="url" inputmode="url" value="${esc(b.url)}" placeholder="https://">`)}
+    ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：要無矽靈的">${esc(b.note)}</textarea>`)}
+    ${footer(!!id)}`, () => {
+    document.getElementById("fSave").onclick = () => {
+      const url = val("fUrl");
+      const doc = { name: val("fName"), qty: Math.max(1, Math.round(num("fQty")) || 1), unit: val("fUnit"), cat: val("fCat"), url, note: val("fNote"), lastEst: num("fEst") };
+      if (!doc.name) return toast("請輸入名稱");
+      if (url && !/^https?:\/\//i.test(url)) return toast("網址要以 http:// 或 https:// 開頭");
+      if (id) attempt(store.put("box", id, { ...b, ...doc }));
+      else store.add("box", doc);
+      closeSheet();
+      toast(id ? "已更新" : "已加入需求物資箱");
+    };
+    if (id) confirmBtn(document.getElementById("fDel"), () => {
+      attempt(store.del("box", id));
+      closeSheet();
+      toast("已從物資箱移除");
+    });
+  });
+}
+
+// 需求物資箱 → a new request, prefilled; the estimate is re-entered because prices change
+export function boxToNeed(boxId) {
+  const b = get("box", boxId);
+  if (!b) return;
+  formNeed(null, { name: b.name, qty: b.qty, unit: b.unit, cat: b.cat, url: b.url, note: b.note, est: "" }, boxId);
+}
+
+/* ---------- 完成需求 ---------- */
+// Who bought it, when and for how much → marks the need done and writes the 記帳 entry
 export function needDone(id) {
   const n = get("needs", id);
   if (!n) return;
-  const mark = (entryId) => store.put("needs", id, { ...n, done: true, doneAt: Date.now(), ...(entryId ? { entryId } : {}) });
-  sheet("已購買", `<p>「${esc(n.name)}」已經買了，要順便記入當月記帳嗎？</p>
-    <div class="acts"><button class="btn ghost" id="ndOnly">只標記已購買</button><button class="btn" id="ndEntry">記入記帳</button></div>`, () => {
-    document.getElementById("ndOnly").onclick = () => {
-      attempt(mark());
+  const buyer = n.pay === "payer" && n.payerId ? "payer" : "self";
+  sheet(`完成需求・${n.name}`, `
+    ${choice("buyer", "誰購買", [["self", "妹妹自己買（從每月金流扣）"], ["payer", "負擔人買"]], buyer === "payer" ? "payer" : "self", payerSelect("fBuyer", n.payerId))}
+    <div class="row2">
+      ${field("購買日期", `<input id="fDate" type="date" value="${today()}">`)}
+      ${field("實際購買金額（NT$）", `<input id="fAmt" type="number" inputmode="decimal" min="0" value="${n.est || ""}" placeholder="0">`)}
+    </div>
+    ${n.est ? `<p class="hint">預估 NT$${esc(n.est)}，請改成實際付的金額。</p>` : ""}
+    ${field("備註（選填）", `<input id="fNote" maxlength="100" placeholder="例如：在全聯買，有特價">`)}
+    <p class="hint">完成後會自動記入「當月記帳」，之後也可以在記帳裡修改。</p>
+    <div class="acts"><button class="btn" id="fSave">完成需求</button></div>`, (root) => {
+    // choice() shows the select only for the "payer" option
+    wireChoices(root);
+    document.getElementById("fSave").onclick = () => {
+      const who = radio("buyer");
+      const payerId = who === "payer" ? val("fBuyer") : "";
+      const amount = num("fAmt"), date = val("fDate");
+      if (who === "payer" && !payerId) return toast("請選是誰買的");
+      if (!date) return toast("請選購買日期");
+      if (!(amount > 0)) return toast("請輸入實際購買金額");
+      const entryId = store.add("entries", {
+        name: n.name, amount, cat: n.cat || "other", date, needId: id,
+        fund: who === "payer" ? "payer" : "allowance", bearerId: payerId,
+        pay: who === "payer" ? "payer" : "cash", payerId,
+        note: [n.qty ? `${n.qty} ${n.unit || "個"}` : "", val("fNote")].filter(Boolean).join("・"),
+      });
+      attempt(store.put("needs", id, { ...n, done: true, doneAt: Date.now(), entryId, buyerId: payerId, boughtDate: date, actualAmount: amount }));
+      UI.needTab = "done";
       closeSheet();
-      toast("已標記為已購買");
+      toast("需求完成，已記入當月記帳");
+      rerender();
     };
-    document.getElementById("ndEntry").onclick = () =>
-      formEntry(null, {
-        name: n.name, amount: n.est || "", cat: n.cat, needId: id,
-        pay: n.pay || "cash", payerId: n.payerId,
-        fund: n.pay === "payer" && n.payerId ? "payer" : "allowance", bearerId: n.payerId,
-      }, (entryId) => attempt(mark(entryId)));
   });
+}
+
+// Back to 待購買; the entry created on completion is removed so it is not counted twice
+export function needUndo(id) {
+  const n = get("needs", id);
+  if (!n) return;
+  if (n.entryId && get("entries", n.entryId)) store.del("entries", n.entryId);
+  attempt(store.put("needs", id, { ...n, done: false, doneAt: null, entryId: null, buyerId: null, boughtDate: null, actualAmount: null }));
+  toast(n.entryId ? "已改回待購買，對應的記帳也已刪除" : "已改回待購買");
 }
 
 /* ---------- 固定花費 ---------- */

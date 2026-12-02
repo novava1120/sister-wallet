@@ -7,10 +7,10 @@ import { thisMonth, monthsBetween, addMonths } from "./dates.js";
 import { DEFAULT_FIXED, DEFAULT_PAYERS } from "./constants.js";
 
 const KEY = "fw.data.v1";
-export const COLS = ["entries", "needs", "fixed", "fixedPays"];
+export const COLS = ["entries", "needs", "box", "fixed", "fixedPays"]; // box = 需求物資箱 (saved favourites)
 
 export const state = {
-  entries: [], needs: [], fixed: [], fixedPays: [],
+  entries: [], needs: [], box: [], fixed: [], fixedPays: [],
   settings: {}, // families/{id} document: { initialized, payers:[{id,name}], allowances:[{id,from,amount}] }
   ready: false,
   mode: "local", // "local" | "cloud"
