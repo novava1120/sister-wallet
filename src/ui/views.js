@@ -6,6 +6,7 @@ import { esc, money, sum, safeUrl, maskEmail } from "../utils.js";
 import { barChart, donut, monthBars } from "../charts.js";
 import { UI, session } from "./state.js";
 import { getTheme } from "../theme.js";
+import { thumbs } from "./photos.js";
 
 /* ---------- shared bits ---------- */
 const fundText = (e) => (e.fund === "allowance" ? "從金流扣" : `${payerName(e.bearerId)}負擔`);
@@ -13,7 +14,8 @@ const payText = (x) => (x.pay === "payer" ? `${payerName(x.payerId)}付款` : x.
 
 function entryRow(e, withDate = false) {
   const who = whoName(e.createdBy);
-  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), who ? `${who}記` : ""].filter(Boolean).join("・");
+  const pics = (e.photoIds || []).length;
+  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
   return `<button class="row" data-entry="${esc(e.id)}">
     <span class="tag" style="--tc:${catColor(e.cat)}">${esc(catLabel(e.cat))}</span>
     <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>
@@ -159,6 +161,7 @@ export function vNeeds() {
       ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
       ${result}
       ${n.note ? `<p class="note">${esc(n.note)}</p>` : ""}
+      ${thumbs(n.photoIds)}
       <div class="acts left">
         ${url ? `<a class="btn ghost sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">開啟網址 ↗</a>` : ""}
         ${n.done ? "" : `<button class="btn ghost sm" data-need-edit="${esc(n.id)}">編輯</button>`}

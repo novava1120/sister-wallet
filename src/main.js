@@ -11,6 +11,7 @@ import { vSetup, vHome, vMonth, vNeeds, vYear, vFixed, vSettings } from "./ui/vi
 import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
 import { openAddMenu, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
 import { initTheme, setTheme } from "./theme.js";
+import { hydratePhotos, viewPhoto } from "./ui/photos.js";
 
 const main = document.getElementById("main");
 const VIEWS = { home: vHome, month: vMonth, needs: vNeeds, year: vYear, fixed: vFixed, settings: vSettings };
@@ -45,6 +46,7 @@ function render() {
   const setupNeeded = !state.settings.initialized;
   document.body.classList.toggle("setup", setupNeeded);
   main.innerHTML = setupNeeded ? vSetup() : (VIEWS[UI.tab] || vHome)();
+  hydratePhotos(main);
 }
 setRenderer(render);
 
@@ -61,6 +63,7 @@ main.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
   if (d.tab) return go(d.tab);
+  if (d.viewPhoto) return viewPhoto(d.viewPhoto);
   if (d.entry) return formEntry(d.entry);
   if (d.pay) return formPay(store.get("fixedPays", d.pay)?.fixedId, d.pay);
   if (d.fixed) {

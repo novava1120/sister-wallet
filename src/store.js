@@ -250,3 +250,75 @@ export function fixedStatus(f, ym = thisMonth()) {
   if (next < ym) return { kind: "overdue", text: `待繳（應繳 ${next.replace("-", "/")}）` };
   return { kind: "later", text: `下次 ${next.replace("-", "/")}` };
 }
+
+/* ---------- photos ---------- */
+// Photos are compressed JPEG data URLs in families/{id}/photos/{photoId} (≤ ~900KB each, under
+// Firestore's 1MB document limit). They are NOT live-synced: each one is fetched only when shown
+// and then cached, so the lists stay fast. Records keep only photoIds: [] (max 3).
+const PHOTO_KEY = "fw.photos.v1"; // local mode only
+const photoCache = new Map();
+
+function localPhotos() {
+  try {
+    return JSON.parse(localStorage.getItem(PHOTO_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+export async function savePhoto({ data, w, h }) {
+  const id = uid();
+  const doc = { data, w, h, createdAt: Date.now(), createdBy: actor() };
+  if (state.mode === "cloud") {
+    // Not awaited: goes into the offline cache at once and uploads in the background,
+    // so saving never hangs on a weak phone connection
+    send(cloud.fs.setDoc(cref("photos", id), doc));
+  } else {
+    const all = localPhotos();
+    all[id] = data;
+    try {
+      localStorage.setItem(PHOTO_KEY, JSON.stringify(all));
+    } catch {
+      throw new Error("儲存空間不足，無法存照片");
+    }
+  }
+  photoCache.set(id, data);
+  return id;
+}
+
+// Data URL of a photo ("" when missing)
+export async function getPhoto(id) {
+  if (!id) return "";
+  if (photoCache.has(id)) return photoCache.get(id);
+  let data = "";
+  if (state.mode === "cloud") {
+    try {
+      const s = await cloud.fs.getDoc(cref("photos", id));
+      data = s.exists() ? s.data().data || "" : "";
+    } catch {
+      return "";
+    }
+  } else {
+    data = localPhotos()[id] || "";
+  }
+  // Cache only hits, so a photo still uploading from another phone can load later
+  if (data) photoCache.set(id, data);
+  return data;
+}
+
+// Delete photos that no other entry/need still uses (an entry made from a need shares its photos)
+export function delPhotosIfUnused(ids = [], exceptCol = "", exceptId = "") {
+  const used = new Set();
+  for (const col of ["entries", "needs"])
+    for (const x of state[col]) if (!(col === exceptCol && x.id === exceptId)) (x.photoIds || []).forEach((p) => used.add(p));
+  for (const id of ids) {
+    if (used.has(id)) continue;
+    photoCache.delete(id);
+    if (state.mode === "cloud") send(cloud.fs.deleteDoc(cref("photos", id)));
+    else {
+      const all = localPhotos();
+      delete all[id];
+      localStorage.setItem(PHOTO_KEY, JSON.stringify(all));
+    }
+  }
+}

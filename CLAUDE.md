@@ -35,11 +35,14 @@ Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific 
 ```
 families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM",amount}] }
   entries/{id}   { name, amount, cat:"food|clothes|home|transport|fun|other", date:"YYYY-MM-DD",
-                   fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId? }
-  needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, boxId?,
+                   fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId?, photoIds? }
+  needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, boxId?, photoIds?,
                    // 完成需求時填：entryId（自動建立的記帳）, buyerId（"" = 妹妹自己買）, boughtDate, actualAmount }
   box/{id}       { name, qty, unit, cat, url, note, lastEst }   ← 需求物資箱：常買的東西，按「發需求」帶入並重填預估金額
   fixed/{id}     { name, amount, bearerId, cycle:"monthly|bimonthly|quarterly|halfyear|yearly", note, order }
+  photos/{id}    { data（JPEG data URL，長邊 1000px，<900KB）, w, h, createdAt, createdBy }
+                 ← 記帳／需求各最多 3 張；只在畫面需要時讀取（不在即時監聽裡），完成需求時記帳共用同一組 photoIds，
+                   刪除時只刪沒有其他記帳／需求在用的照片（store.delPhotosIfUnused）
   fixedPays/{id} { fixedId, period:"YYYY-MM"（歸屬月）, paidDate:"YYYY-MM-DD"（實際繳費日）, amount, bearerId, note }
 ```
 家人姓名只存在 Firestore 的 payers（使用者自己輸入），不寫進程式碼。

@@ -1,6 +1,7 @@
 // Add / edit forms shown in the bottom sheet
 import * as store from "../store.js";
-import { payers, get, paysOf, whoName } from "../store.js";
+import { payers, get, paysOf, whoName, delPhotosIfUnused } from "../store.js";
+import { photoField, wirePhotoField } from "./photos.js";
 import { CATS, UNITS, CYCLES } from "../constants.js";
 import { today, thisMonth, fmtDate } from "../dates.js";
 import { esc } from "../utils.js";
@@ -54,6 +55,23 @@ function audit(doc) {
   return `<p class="hint audit num">${esc(parts.join("・"))}</p>`;
 }
 
+// Disable the save button while photos upload; re-enable on failure
+async function saving(fn) {
+  const btn = document.getElementById("fSave");
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = "儲存中…";
+  try {
+    await fn();
+  } catch (err) {
+    toast(err?.message || "儲存失敗，請再試一次");
+    if (btn.isConnected) {
+      btn.disabled = false;
+      btn.textContent = "儲存";
+    }
+  }
+}
+
 const footer = (editing, delLabel = "刪除") => `<div class="acts">
   ${editing ? `<button class="btn ghost danger" id="fDel">${delLabel}</button>` : ""}
   <button class="btn" id="fSave">儲存</button></div>`;
@@ -84,9 +102,11 @@ export function formEntry(id = null, preset = {}, onSaved) {
     </div>
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], e.pay || "cash", payerSelect("fPayer", e.payerId))}
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：同學聚餐，3 人平分">${esc(e.note)}</textarea>`)}
+    ${photoField()}
     ${id ? audit(e) : ""}
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
+    const photos = wirePhotoField(root, e.photoIds || []);
     document.getElementById("fSave").onclick = () => {
       const doc = {
         name: val("fName"), amount: num("fAmt"), cat: val("fCat"), date: val("fDate"),
@@ -100,20 +120,27 @@ export function formEntry(id = null, preset = {}, onSaved) {
       if (doc.fund === "payer" && !doc.bearerId) return toast("請選負擔人");
       const needId = e.needId || preset.needId;
       if (needId) doc.needId = needId;
-      if (id) {
-        attempt(store.put("entries", id, doc));
-      } else {
-        const newId = store.add("entries", doc);
-        onSaved?.(newId);
-        // Jump to the month just recorded so the new entry is visible
-        UI.month = doc.date.slice(0, 7);
-      }
-      closeSheet();
-      toast(id ? "已更新" : "已記帳");
-      rerender();
+      if (photos.isBusy()) return toast("照片還在處理中，請稍等");
+      saving(async () => {
+        const { ids, removed } = await photos.commit();
+        doc.photoIds = ids;
+        if (id) {
+          attempt(store.put("entries", id, doc));
+          delPhotosIfUnused(removed, "entries", id);
+        } else {
+          const newId = store.add("entries", doc);
+          onSaved?.(newId);
+          // Jump to the month just recorded so the new entry is visible
+          UI.month = doc.date.slice(0, 7);
+        }
+        closeSheet();
+        toast(id ? "已更新" : "已記帳");
+        rerender();
+      });
     };
     if (id) confirmBtn(document.getElementById("fDel"), () => {
       attempt(store.del("entries", id));
+      delPhotosIfUnused(e.photoIds, "entries", id);
       closeSheet();
       toast("已刪除");
     });
@@ -137,10 +164,12 @@ export function formNeed(id = null, preset = {}, boxId = null) {
     ${field("網址（選填）", `<input id="fUrl" type="url" inputmode="url" value="${esc(n.url)}" placeholder="https://">`)}
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], n.pay || "cash", payerSelect("fPayer", n.payerId, true))}
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300">${esc(n.note)}</textarea>`)}
+    ${photoField()}
     ${!id && !box ? `<label class="check"><input type="checkbox" id="fToBox"> 同時存到需求物資箱，下次可以直接點選</label>` : ""}
     ${id ? audit(n) : ""}
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
+    const photos = wirePhotoField(root, n.photoIds || []);
     // sheet() focuses the first field after mounting; move focus to the price afterwards
     if (box) setTimeout(() => document.getElementById("fEst")?.focus(), 0);
     document.getElementById("fSave").onclick = () => {
@@ -152,19 +181,27 @@ export function formNeed(id = null, preset = {}, boxId = null) {
       doc.payerId = doc.pay === "payer" ? val("fPayer") : "";
       if (!doc.name) return toast("請輸入名稱");
       if (url && !/^https?:\/\//i.test(url)) return toast("網址要以 http:// 或 https:// 開頭");
-      if (id) attempt(store.put("needs", id, { ...n, ...doc }));
-      else {
-        store.add("needs", { ...doc, done: false, ...(boxId ? { boxId } : {}) });
-        if (box) attempt(store.put("box", boxId, { ...box, lastEst: doc.est }));
-        if (document.getElementById("fToBox")?.checked) store.add("box", boxDoc(doc));
-        UI.needTab = "open";
-      }
-      closeSheet();
-      toast(id ? "已更新" : "已發出需求");
-      rerender();
+      if (photos.isBusy()) return toast("照片還在處理中，請稍等");
+      saving(async () => {
+        const { ids, removed } = await photos.commit();
+        doc.photoIds = ids;
+        if (id) {
+          attempt(store.put("needs", id, { ...n, ...doc }));
+          delPhotosIfUnused(removed, "needs", id);
+        } else {
+          store.add("needs", { ...doc, done: false, ...(boxId ? { boxId } : {}) });
+          if (box) attempt(store.put("box", boxId, { ...box, lastEst: doc.est }));
+          if (document.getElementById("fToBox")?.checked) store.add("box", boxDoc(doc));
+          UI.needTab = "open";
+        }
+        closeSheet();
+        toast(id ? "已更新" : "已發出需求");
+        rerender();
+      });
     };
     if (id) confirmBtn(document.getElementById("fDel"), () => {
       attempt(store.del("needs", id));
+      delPhotosIfUnused(n.photoIds, "needs", id);
       closeSheet();
       toast("已刪除");
     });
@@ -247,7 +284,7 @@ export function needDone(id) {
       if (!date) return toast("請選購買日期");
       if (!(amount > 0)) return toast("請輸入實際購買金額");
       const entryId = store.add("entries", {
-        name: n.name, amount, cat: n.cat || "other", date, needId: id,
+        name: n.name, amount, cat: n.cat || "other", date, needId: id, photoIds: n.photoIds || [],
         fund: who === "payer" ? "payer" : "allowance", bearerId: payerId,
         pay: who === "payer" ? "payer" : "cash", payerId,
         note: [n.qty ? `${n.qty} ${n.unit || "個"}` : "", val("fNote")].filter(Boolean).join("・"),
