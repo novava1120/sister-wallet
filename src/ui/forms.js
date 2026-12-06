@@ -120,6 +120,8 @@ export function formEntry(id = null, preset = {}, onSaved) {
       if (doc.fund === "payer" && !doc.bearerId) return toast("請選負擔人");
       const needId = e.needId || preset.needId;
       if (needId) doc.needId = needId;
+      if (e.settled && doc.fund === "allowance" && doc.pay === "payer" && doc.payerId === e.payerId)
+        Object.assign(doc, { settled: true, settledAt: e.settledAt || "", settledBy: e.settledBy ?? null });
       if (photos.isBusy()) return toast("照片還在處理中，請稍等");
       saving(async () => {
         const { ids, removed } = await photos.commit();

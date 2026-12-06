@@ -47,6 +47,7 @@ function render() {
   document.body.classList.toggle("setup", setupNeeded);
   main.innerHTML = setupNeeded ? vSetup() : (VIEWS[UI.tab] || vHome)();
   hydratePhotos(main);
+  document.body.classList.toggle("settling", !setupNeeded && UI.tab === "month" && UI.fund === "settle");
 }
 setRenderer(render);
 
@@ -69,6 +70,16 @@ main.addEventListener("click", (e) => {
   if (d.fixed) {
     UI.fixedId = d.fixed;
     return go("fixed");
+  }
+  if (d.settlePayer) {
+    UI.settlePayer = d.settlePayer;
+    window.scrollTo(0, 0);
+    return render();
+  }
+  if (d.unsettle) {
+    if (!armed(t, "確認取消")) return;
+    store.setSettled([d.unsettle], false);
+    return toast("已改回未結清");
   }
   if (d.needEdit) return formNeed(d.needEdit);
   if (d.needDone) return needDone(d.needDone);
@@ -109,7 +120,26 @@ main.addEventListener("click", (e) => {
       return render();
     case "fund":
       UI.fund = d.fund;
+      UI.settlePayer = null;
       return render();
+    case "settleBack":
+      UI.settlePayer = null;
+      window.scrollTo(0, 0);
+      return render();
+    case "selAll": {
+      const open = store.owedEntries(UI.settlePayer || "").filter((x) => !x.settled);
+      const allOn = open.every((x) => UI.settleSel.has(x.id));
+      open.forEach((x) => (allOn ? UI.settleSel.delete(x.id) : UI.settleSel.add(x.id)));
+      return render();
+    }
+    case "settle": {
+      const ids = store.owedEntries(UI.settlePayer || "").filter((x) => !x.settled && UI.settleSel.has(x.id)).map((x) => x.id);
+      if (!ids.length) return toast("請先勾選要結清的帳");
+      store.setSettled(ids, true);
+      UI.settleSel.clear();
+      render();
+      return toast(`已結清 ${ids.length} 筆`);
+    }
     case "needTab":
       UI.needTab = d.v;
       return render();
@@ -157,6 +187,12 @@ main.addEventListener("click", (e) => {
 
 // Rename a payer when the input loses focus
 main.addEventListener("change", (e) => {
+  // 結清 tick boxes: remember the choice and refresh the total
+  const selId = e.target.dataset?.sel;
+  if (selId) {
+    e.target.checked ? UI.settleSel.add(selId) : UI.settleSel.delete(selId);
+    return render();
+  }
   if (e.target.matches("[data-me]")) {
     attempt(store.setMe(e.target.value));
     return toast("已更新");

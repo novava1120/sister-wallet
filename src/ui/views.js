@@ -1,5 +1,5 @@
 // Page renderers. Each returns an HTML string; clicks are handled in main.js via data-* attributes.
-import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities } from "../store.js";
+import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities, owes, owedEntries } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
 import { thisMonth, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
 import { esc, money, sum, safeUrl, maskEmail } from "../utils.js";
@@ -15,7 +15,8 @@ const payText = (x) => (x.pay === "payer" ? `${payerName(x.payerId)}付款` : x.
 function entryRow(e, withDate = false) {
   const who = whoName(e.createdBy);
   const pics = (e.photoIds || []).length;
-  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
+  const owed = owes(e) ? (e.settled ? "已結清" : "待結清") : "";
+  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), owed, who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
   return `<button class="row" data-entry="${esc(e.id)}">
     <span class="tag" style="--tc:${catColor(e.cat)}">${esc(catLabel(e.cat))}</span>
     <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>
@@ -113,12 +114,14 @@ export function vHome() {
 
 /* ---------- 當月記帳 ---------- */
 export function vMonth() {
+  const chip = (id, label) => `<button class="chip ${UI.fund === id ? "on" : ""}" data-act="fund" data-fund="${id}">${label}</button>`;
+  const chips = `<div class="chips">${chip("all", "全部")}${chip("allowance", "從金流扣")}${chip("payer", "家人負擔")}${chip("settle", "結清")}</div>`;
+  if (UI.fund === "settle") return vSettle(chips);
   const ym = UI.month;
   const all = entriesIn(ym);
   const ents = UI.fund === "all" ? all : all.filter((e) => e.fund === UI.fund);
   const groups = {};
   ents.forEach((e) => (groups[e.date] ||= []).push(e));
-  const chip = (id, label) => `<button class="chip ${UI.fund === id ? "on" : ""}" data-act="fund" data-fund="${id}">${label}</button>`;
 
   return `<div class="view">
     <section class="card">
@@ -130,12 +133,75 @@ export function vMonth() {
       </div>
       <p class="hint">本月可用金流 <b class="num">${money(allowanceOf(ym))}</b>・餘額 <b class="num ${balanceOf(ym) < 0 ? "negt" : ""}">${money(balanceOf(ym))}</b></p>
     </section>
-    <div class="chips">${chip("all", "全部")}${chip("allowance", "從金流扣")}${chip("payer", "家人負擔")}</div>
+    ${chips}
     ${Object.keys(groups).length
       ? Object.entries(groups).map(([d, list]) => `<section class="card day">
           <div class="dh"><span class="num">${fmtDate(d)}</span><span class="num muted">${money(sum(list, (e) => e.amount))}</span></div>
           <div class="list">${list.map((e) => entryRow(e)).join("")}</div></section>`).join("")
       : `<section class="card">${empty("這個月還沒有記帳，按右下角 ＋ 新增")}</section>`}
+  </div>`;
+}
+
+/* ---------- 結清 ---------- */
+// Entries the sister still owes, with tick boxes; settled ones only on a payer's page
+function vSettle(chips) {
+  const pid = UI.settlePayer;
+  const all = owedEntries(pid || "");
+  const open = all.filter((e) => !e.settled);
+  const done = all.filter((e) => e.settled).sort((a, b) => (b.settledAt || "").localeCompare(a.settledAt || "") || (b.date || "").localeCompare(a.date || ""));
+  const sel = open.filter((e) => UI.settleSel.has(e.id));
+  const allOn = open.length > 0 && sel.length === open.length;
+
+  const openRow = (e) => `<label class="row srow">
+      <input type="checkbox" data-sel="${esc(e.id)}" ${UI.settleSel.has(e.id) ? "checked" : ""}>
+      <span class="rl"><b>${esc(e.name)}</b><small>${esc([fmtDate(e.date), pid ? "" : `${payerName(e.payerId)}付款`, catLabel(e.cat)].filter(Boolean).join("・"))}</small></span>
+      <span class="amt num">${money(e.amount)}</span></label>`;
+  const doneRow = (e) => `<div class="row srow">
+      <span class="rl"><b>${esc(e.name)}</b><small>${esc(`${fmtDate(e.date)}・${e.settledAt ? fmtDate(e.settledAt) + " 結清" : "已結清"}${whoName(e.settledBy) ? `・${whoName(e.settledBy)}按的` : ""}`)}</small></span>
+      <span class="rr"><b class="num">${money(e.amount)}</b><button class="linkbtn" data-unsettle="${esc(e.id)}">取消結清</button></span></div>`;
+
+  const openCard = `<section class="card">
+      <div class="dh"><span>未結清明細・<b class="num">${open.length}</b> 筆</span>
+        ${open.length ? `<button class="linkbtn" data-act="selAll">${allOn ? "取消全選" : "全選"}</button>` : ""}</div>
+      ${open.length ? `<div class="list">${open.map(openRow).join("")}</div>` : empty("沒有未結清的帳")}
+    </section>
+    ${open.length ? `<div class="settlebar"><span>已選 <b class="num">${sel.length}</b> 筆・<b class="num">${money(sum(sel, (e) => e.amount))}</b></span>
+      <button class="btn sm" data-act="settle" ${sel.length ? "" : "disabled"}>結清</button></div>` : ""}`;
+
+  if (pid) {
+    return `<div class="view">
+      <section class="card">
+        <div class="ch"><button class="btn ghost sm" data-act="settleBack">‹ 返回</button><b>${esc(payerName(pid))}</b><span></span></div>
+        <div class="stats two">
+          ${stat("未結清總額", sum(open, (e) => e.amount), open.length ? "neg" : "")}
+          ${stat("已結清總額", sum(done, (e) => e.amount))}
+        </div>
+        <p class="hint">${esc(payerName(pid))}先幫忙付、但要從妹妹每月金流扣的記帳。</p>
+      </section>
+      ${openCard}
+      <section class="card">
+        <div class="dh"><span>已結清明細・<b class="num">${done.length}</b> 筆</span></div>
+        ${done.length ? `<div class="list">${done.map(doneRow).join("")}</div>` : empty("還沒有結清紀錄")}
+      </section>
+    </div>`;
+  }
+
+  // Every payer gets a box; amounts are what is still owed
+  const boxes = payers().map((p) => {
+    const mine = open.filter((e) => e.payerId === p.id);
+    return `<button class="pbox" data-settle-payer="${esc(p.id)}">
+      <span>${esc(p.name)} ›</span>
+      <b class="num ${mine.length ? "warnt" : ""}">${money(sum(mine, (e) => e.amount))}</b>
+      <small>${mine.length ? `${mine.length} 筆未結清` : "沒有欠款"}</small></button>`;
+  }).join("");
+  return `<div class="view">
+    <section class="card">
+      <div class="ch"><b>待結清</b><span class="num">${money(sum(open, (e) => e.amount))}</span></div>
+      <p class="hint">「從每月金流扣」但由家人先付款的記帳，妹妹要把錢還給付款人。勾選後按「結清」，代表妹妹已經還錢。</p>
+      <div class="pboxes">${boxes}</div>
+    </section>
+    ${chips}
+    ${openCard}
   </div>`;
 }
 

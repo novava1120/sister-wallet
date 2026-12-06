@@ -3,7 +3,7 @@
 //   local: localStorage (before Firebase is configured; single device only)
 //   cloud: Firestore families/{FAMILY_ID}/..., shared by every family member, live via onSnapshot
 import { uid, sum } from "./utils.js";
-import { thisMonth, monthsBetween, addMonths } from "./dates.js";
+import { today, thisMonth, monthsBetween, addMonths } from "./dates.js";
 import { DEFAULT_FIXED, DEFAULT_PAYERS } from "./constants.js";
 
 const KEY = "fw.data.v1";
@@ -320,5 +320,24 @@ export function delPhotosIfUnused(ids = [], exceptCol = "", exceptId = "") {
       delete all[id];
       localStorage.setItem(PHOTO_KEY, JSON.stringify(all));
     }
+  }
+}
+
+/* ---------- 結清 ---------- */
+// Spent from the monthly allowance but paid by a family member first: the sister owes that person
+export const owes = (e) => e.fund === "allowance" && e.pay === "payer" && !!e.payerId;
+
+// Owed entries (newest first), optionally for one payer
+export const owedEntries = (payerId = "") =>
+  state.entries
+    .filter((e) => owes(e) && (!payerId || e.payerId === payerId))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+
+// Mark entries as paid back (on = true) or undo it
+export function setSettled(ids, on) {
+  for (const id of ids) {
+    const e = get("entries", id);
+    if (!e || !owes(e)) continue;
+    put("entries", id, on ? { ...e, settled: true, settledAt: today(), settledBy: actor() } : { ...e, settled: false, settledAt: "", settledBy: null });
   }
 }

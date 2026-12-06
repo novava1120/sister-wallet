@@ -14,7 +14,9 @@ export const UI = {
   month: thisMonth(),   // month shown on 當月記帳
   year: thisMonth().slice(0, 4),
   fixedId: null,        // fixed-cost history page
-  fund: "all",          // 當月記帳 filter: all | allowance | payer
+  fund: "all",          // 當月記帳 filter: all | allowance | payer | settle
+  settlePayer: null,    // 結清: payer detail page
+  settleSel: new Set(), // 結清: ticked entry ids
   needTab: "open",      // open | done
   chart: read("fw.chart", "bar"), // home spending chart: bar | pie
 };
