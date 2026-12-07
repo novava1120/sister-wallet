@@ -36,7 +36,8 @@ Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific 
 families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM",amount}] }
   entries/{id}   { name, amount, cat:"food|clothes|home|transport|fun|other", date:"YYYY-MM-DD",
                    fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId?, photoIds?,
-                   settled?, settledAt?:"YYYY-MM-DD", settledBy? }
+                   settled?, settledAt?:"YYYY-MM-DD", settledBy?,
+                   promo?, promoNote?, promoQty?, unitPrice? }   ← 活動價：買二送一等，unitPrice＝金額÷件數（小數一位）
                  ← 結清：fund=allowance 且 pay=payer 的記帳＝妹妹欠付款人（store.owes）；勾選結清＝妹妹已還錢
   needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, boxId?, photoIds?,
                    // 完成需求時填：entryId（自動建立的記帳）, buyerId（"" = 妹妹自己買）, boughtDate, actualAmount }

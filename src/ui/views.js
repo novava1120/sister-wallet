@@ -2,7 +2,7 @@
 import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities, owes, owedEntries } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
 import { thisMonth, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
-import { esc, money, sum, safeUrl, maskEmail } from "../utils.js";
+import { esc, money, sum, safeUrl, maskEmail, unitMoney } from "../utils.js";
 import { barChart, donut, monthBars } from "../charts.js";
 import { UI, session } from "./state.js";
 import { getTheme } from "../theme.js";
@@ -12,6 +12,13 @@ import { thumbs } from "./photos.js";
 const fundText = (e) => (e.fund === "allowance" ? "從金流扣" : `${payerName(e.bearerId)}負擔`);
 const payText = (x) => (x.pay === "payer" ? `${payerName(x.payerId)}付款` : x.pay === "cash" ? "現金" : "");
 
+// "活動｜買二送一・3 件・單件約 NT$33.3"
+const promoLine = (e) => {
+  if (!e.promo) return "";
+  const t = [e.promoNote, e.promoQty ? `${e.promoQty} 件` : "", e.unitPrice ? `單件約 ${unitMoney(e.unitPrice)}` : ""].filter(Boolean).join("・");
+  return `<small class="rpromo"><span class="ptag">活動</span>${esc(t)}</small>`;
+};
+
 function entryRow(e, withDate = false) {
   const who = whoName(e.createdBy);
   const pics = (e.photoIds || []).length;
@@ -19,7 +26,7 @@ function entryRow(e, withDate = false) {
   const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), owed, who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
   return `<button class="row" data-entry="${esc(e.id)}">
     <span class="tag" style="--tc:${catColor(e.cat)}">${esc(catLabel(e.cat))}</span>
-    <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>
+    <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${promoLine(e)}${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>
     <span class="amt num ${e.fund === "allowance" ? "" : "muted"}">${money(e.amount)}</span>
   </button>`;
 }

@@ -280,3 +280,9 @@ label.srow { cursor: pointer; }
 }
 .settlebar .btn:disabled { opacity: .45; }
 body.settling .fab { display: none; }
+
+/* 活動價 */
+.promo { background: var(--field); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 10px 2px; margin: -4px 0 12px; }
+.promo .hint { margin: -4px 0 10px; }
+.rl .rpromo { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptag { display: inline-block; font-size: 11px; line-height: 1; padding: 2px 5px; margin-right: 4px; border-radius: 6px; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }

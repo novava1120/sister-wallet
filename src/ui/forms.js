@@ -4,7 +4,7 @@ import { payers, get, paysOf, whoName, delPhotosIfUnused } from "../store.js";
 import { photoField, wirePhotoField } from "./photos.js";
 import { CATS, UNITS, CYCLES } from "../constants.js";
 import { today, thisMonth, fmtDate } from "../dates.js";
-import { esc } from "../utils.js";
+import { esc, unitMoney, dealPieces } from "../utils.js";
 import { sheet, closeSheet, toast, attempt, confirmBtn, val } from "./sheet.js";
 import { UI, rerender } from "./state.js";
 
@@ -95,6 +95,14 @@ export function formEntry(id = null, preset = {}, onSaved) {
   sheet(id ? "編輯記帳" : "新增記帳", `
     ${field("名稱", `<input id="fName" value="${esc(e.name)}" placeholder="例如：午餐、捷運儲值" maxlength="60">`)}
     ${field("金額（NT$）", `<input id="fAmt" type="number" inputmode="decimal" min="0" value="${e.amount ?? ""}" placeholder="0">`)}
+    <label class="check"><input type="checkbox" id="fPromo" ${e.promo ? "checked" : ""}><span>這筆是活動價（例如買二送一）</span></label>
+    <div class="promo" id="fPromoBox" ${e.promo ? "" : "hidden"}>
+      <div class="row2">
+        ${field("活動備註", `<input id="fPromoNote" value="${esc(e.promoNote)}" maxlength="60" placeholder="例如：買二送一">`)}
+        ${field("共拿到幾件", `<input id="fPromoQty" type="number" inputmode="numeric" min="1" step="1" value="${e.promoQty ?? ""}" placeholder="例如 3">`)}
+      </div>
+      <p class="hint" id="fUnitOut"></p>
+    </div>
     ${choice("fund", "這筆錢由誰負擔", [["allowance", "從每月金流扣"], ["payer", "負擔人"]], e.fund, payerSelect("fBearer", e.bearerId))}
     <div class="row2">
       ${field("分類", catSelect(e.cat))}
@@ -107,11 +115,41 @@ export function formEntry(id = null, preset = {}, onSaved) {
     ${footer(!!id)}`, (root) => {
     wireChoices(root);
     const photos = wirePhotoField(root, e.photoIds || []);
+    // 活動價: estimate the per-piece price; 買二送一 fills in 3 pieces until the count is typed by hand
+    const promoBox = document.getElementById("fPromoBox");
+    const qtyIn = document.getElementById("fPromoQty");
+    let qtyTyped = !!e.promoQty;
+    const showUnit = () => {
+      const amt = num("fAmt"), q = +qtyIn.value;
+      document.getElementById("fUnitOut").innerHTML = amt > 0 && q >= 1
+        ? `推估單件約 <b class="num">${unitMoney(amt / q)}</b>（${esc(unitMoney(amt))} ÷ ${q} 件）`
+        : "填入金額和件數，就會推估單件金額";
+    };
+    document.getElementById("fPromo").onchange = (ev) => {
+      promoBox.hidden = !ev.target.checked;
+      if (ev.target.checked) document.getElementById("fPromoNote").focus();
+    };
+    document.getElementById("fPromoNote").oninput = (ev) => {
+      const n = dealPieces(ev.target.value);
+      if (n && !qtyTyped) qtyIn.value = n;
+      showUnit();
+    };
+    qtyIn.oninput = () => {
+      qtyTyped = qtyIn.value !== "";
+      showUnit();
+    };
+    document.getElementById("fAmt").addEventListener("input", showUnit);
+    showUnit();
     document.getElementById("fSave").onclick = () => {
       const doc = {
         name: val("fName"), amount: num("fAmt"), cat: val("fCat"), date: val("fDate"),
         fund: radio("fund"), pay: radio("pay"), note: val("fNote"),
       };
+      if (document.getElementById("fPromo").checked) {
+        const q = Math.floor(+qtyIn.value) || 0;
+        if (qtyIn.value !== "" && q < 1) return toast("件數至少 1 件");
+        Object.assign(doc, { promo: true, promoNote: val("fPromoNote"), promoQty: q || null, unitPrice: q ? Math.round((doc.amount / q) * 10) / 10 : null });
+      }
       doc.bearerId = doc.fund === "payer" ? val("fBearer") : "";
       doc.payerId = doc.pay === "payer" ? val("fPayer") : "";
       if (!doc.name) return toast("請輸入名稱");
