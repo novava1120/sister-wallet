@@ -126,7 +126,7 @@ export function formEntry(id = null, preset = {}, onSaved) {
     </div>
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], e.pay || "cash", payerSelect("fPayer", e.payerId))}
     <div class="f"><span>購買通路（選填）</span>${storeSelect(e.store)}</div>
-    ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：同學聚餐，3 人平分">${esc(e.note)}</textarea>`)}
+    ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：跟姐姐平分">${esc(e.note)}</textarea>`)}
     ${photoField()}
     ${id ? audit(e) : ""}
     ${footer(!!id)}`, (root) => {
