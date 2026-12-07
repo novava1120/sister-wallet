@@ -37,7 +37,7 @@ families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM"
   entries/{id}   { name, amount, cat:"food|clothes|home|transport|fun|other", date:"YYYY-MM-DD",
                    fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId?, photoIds?,
                    settled?, settledAt?:"YYYY-MM-DD", settledBy?,
-                   promo?, promoNote?, promoQty?, unitPrice? }   ← 活動價：買二送一等，unitPrice＝金額÷件數（小數一位）
+                   promo?, promoNote?, promoQty?, unitPrice?, store? }   ← store＝購買通路名稱（預設清單在 constants.js STORES，其他自己填）   ← 活動價：買二送一等，unitPrice＝金額÷件數（小數一位）
                  ← 結清：fund=allowance 且 pay=payer 的記帳＝妹妹欠付款人（store.owes）；勾選結清＝妹妹已還錢
   needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, boxId?, photoIds?,
                    // 完成需求時填：entryId（自動建立的記帳）, buyerId（"" = 妹妹自己買）, boughtDate, actualAmount }

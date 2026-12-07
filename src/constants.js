@@ -11,6 +11,13 @@ export const catLabel = (id) => CATS.find((c) => c.id === id)?.label || "其他"
 // Chart colour token per category (defined in styles.css for light and dark)
 export const catColor = (id) => `var(--c-${CATS.find((c) => c.id === id) ? id : "other"})`;
 
+// 購買通路 presets; anything else is typed in under 其他 and offered again next time
+export const STORES = [
+  { group: "實體", list: ["7-11", "全家", "全聯", "家樂福"] },
+  { group: "線上", list: ["蝦皮", "momo"] },
+];
+export const STORE_PRESETS = STORES.flatMap((g) => g.list);
+
 export const UNITS = ["個", "組", "件", "盒", "包", "瓶", "雙", "份"];
 
 export const CYCLES = [

@@ -286,3 +286,5 @@ body.settling .fab { display: none; }
 .promo .hint { margin: -4px 0 10px; }
 .rl .rpromo { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ptag { display: inline-block; font-size: 11px; line-height: 1; padding: 2px 5px; margin-right: 4px; border-radius: 6px; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
+
+#fStoreOther { margin-top: 8px; }

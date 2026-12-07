@@ -23,7 +23,7 @@ function entryRow(e, withDate = false) {
   const who = whoName(e.createdBy);
   const pics = (e.photoIds || []).length;
   const owed = owes(e) ? (e.settled ? "已結清" : "待結清") : "";
-  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), owed, who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
+  const meta = [withDate ? fmtDate(e.date) : "", fundText(e), payText(e), e.store || "", owed, who ? `${who}記` : "", pics ? `照片 ${pics}` : ""].filter(Boolean).join("・");
   return `<button class="row" data-entry="${esc(e.id)}">
     <span class="tag" style="--tc:${catColor(e.cat)}">${esc(catLabel(e.cat))}</span>
     <span class="rl"><b>${esc(e.name)}</b><small>${esc(meta)}</small>${promoLine(e)}${e.note ? `<small class="rnote">${esc(e.note)}</small>` : ""}</span>

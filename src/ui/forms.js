@@ -2,7 +2,7 @@
 import * as store from "../store.js";
 import { payers, get, paysOf, whoName, delPhotosIfUnused } from "../store.js";
 import { photoField, wirePhotoField } from "./photos.js";
-import { CATS, UNITS, CYCLES } from "../constants.js";
+import { CATS, UNITS, CYCLES, STORES, STORE_PRESETS } from "../constants.js";
 import { today, thisMonth, fmtDate } from "../dates.js";
 import { esc, unitMoney, dealPieces } from "../utils.js";
 import { sheet, closeSheet, toast, attempt, confirmBtn, val } from "./sheet.js";
@@ -16,6 +16,22 @@ const payerSelect = (id, sel, allowNone = false) => `<select id="${id}">
   ${payers().map((p) => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
   ${!payers().length && !allowNone ? `<option value="">請先到「設定」新增負擔人</option>` : ""}
 </select>`;
+
+// 購買通路: presets grouped 實體／線上, then stores typed before, then 其他 (type your own)
+const OTHER = "__other";
+function storeSelect(sel = "") {
+  const typed = [...new Set(store.state.entries.map((x) => (x.store || "").trim()).filter((n) => n && !STORE_PRESETS.includes(n)))]
+    .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const opt = (n) => `<option value="${esc(n)}" ${n === sel ? "selected" : ""}>${esc(n)}</option>`;
+  return `<select id="fStore">
+    <option value="" ${sel ? "" : "selected"}>未填</option>
+    ${STORES.map((g) => `<optgroup label="${g.group}">${g.list.map(opt).join("")}</optgroup>`).join("")}
+    ${typed.length ? `<optgroup label="之前填過">${typed.map(opt).join("")}</optgroup>` : ""}
+    <option value="${OTHER}">其他（自己填）</option>
+  </select>
+  <input id="fStoreOther" maxlength="30" placeholder="輸入通路名稱，例如：屈臣氏、康是美" hidden>`;
+}
+const storeVal = () => (val("fStore") === OTHER ? val("fStoreOther") : val("fStore"));
 
 const catSelect = (sel) => `<select id="fCat">${CATS.map((c) => `<option value="${c.id}" ${c.id === (sel || "food") ? "selected" : ""}>${c.label}</option>`).join("")}</select>`;
 
@@ -109,6 +125,7 @@ export function formEntry(id = null, preset = {}, onSaved) {
       ${field("日期", `<input id="fDate" type="date" value="${esc(e.date)}">`)}
     </div>
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], e.pay || "cash", payerSelect("fPayer", e.payerId))}
+    <div class="f"><span>購買通路（選填）</span>${storeSelect(e.store)}</div>
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：同學聚餐，3 人平分">${esc(e.note)}</textarea>`)}
     ${photoField()}
     ${id ? audit(e) : ""}
@@ -139,12 +156,18 @@ export function formEntry(id = null, preset = {}, onSaved) {
       showUnit();
     };
     document.getElementById("fAmt").addEventListener("input", showUnit);
+    document.getElementById("fStore").onchange = (ev) => {
+      const other = document.getElementById("fStoreOther");
+      other.hidden = ev.target.value !== OTHER;
+      if (!other.hidden) other.focus();
+    };
     showUnit();
     document.getElementById("fSave").onclick = () => {
       const doc = {
         name: val("fName"), amount: num("fAmt"), cat: val("fCat"), date: val("fDate"),
-        fund: radio("fund"), pay: radio("pay"), note: val("fNote"),
+        fund: radio("fund"), pay: radio("pay"), note: val("fNote"), store: storeVal(),
       };
+      if (val("fStore") === OTHER && !doc.store) return toast("請輸入購買通路名稱，或改選「未填」");
       if (document.getElementById("fPromo").checked) {
         const q = Math.floor(+qtyIn.value) || 0;
         if (qtyIn.value !== "" && q < 1) return toast("件數至少 1 件");
