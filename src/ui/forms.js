@@ -33,6 +33,13 @@ function storeSelect(sel = "") {
 }
 const storeVal = () => (val("fStore") === OTHER ? val("fStoreOther") : val("fStore"));
 
+// Quick tick for the most common note; it just adds/removes this text in 備註
+const SPLIT = "跟姐姐平分";
+function toggleSplit(note, on) {
+  const rest = note.replace(SPLIT, "").replace(/^[，,、\s]+|[，,、\s]+$/g, "").replace(/[，,、]\s*[，,、]/, "，");
+  return on ? (rest ? `${SPLIT}，${rest}` : SPLIT) : rest;
+}
+
 const catSelect = (sel) => `<select id="fCat">${CATS.map((c) => `<option value="${c.id}" ${c.id === (sel || "food") ? "selected" : ""}>${c.label}</option>`).join("")}</select>`;
 
 // Two-option radio group; the payer <select> next to it only shows for the "payer" option
@@ -126,6 +133,7 @@ export function formEntry(id = null, preset = {}, onSaved) {
     </div>
     ${choice("pay", "實際付款方式", [["cash", "現金"], ["payer", "負擔人付款"]], e.pay || "cash", payerSelect("fPayer", e.payerId))}
     <div class="f"><span>購買通路（選填）</span>${storeSelect(e.store)}</div>
+    <label class="check"><input type="checkbox" id="fSplit" ${(e.note || "").includes(SPLIT) ? "checked" : ""}><span>${SPLIT}</span></label>
     ${field("備註（選填）", `<textarea id="fNote" rows="2" maxlength="300" placeholder="例如：跟姐姐平分">${esc(e.note)}</textarea>`)}
     ${photoField()}
     ${id ? audit(e) : ""}
@@ -156,6 +164,10 @@ export function formEntry(id = null, preset = {}, onSaved) {
       showUnit();
     };
     document.getElementById("fAmt").addEventListener("input", showUnit);
+    const noteIn = document.getElementById("fNote");
+    const splitIn = document.getElementById("fSplit");
+    splitIn.onchange = () => (noteIn.value = toggleSplit(noteIn.value, splitIn.checked));
+    noteIn.addEventListener("input", () => (splitIn.checked = noteIn.value.includes(SPLIT)));
     document.getElementById("fStore").onchange = (ev) => {
       const other = document.getElementById("fStoreOther");
       other.hidden = ev.target.value !== OTHER;
