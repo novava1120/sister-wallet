@@ -64,4 +64,4 @@ families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM"
 
 ## 檔案
 - `src/store.js` 資料讀寫與計算（餘額、累積）集中在這
-- `src/ui/views.js` 各頁；`src/ui/forms.js` 表單；`src/charts.js` 圖表；`src/main.js` 路由與事件、登入
+- `src/ui/views.js` 各頁；`src/ui/detail.js` 點記帳／需求先看的唯讀明細（再按編輯才進表單）；`src/ui/forms.js` 表單；`src/charts.js` 圖表；`src/main.js` 路由與事件、登入

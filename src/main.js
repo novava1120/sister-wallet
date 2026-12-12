@@ -12,6 +12,7 @@ import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
 import { openAddMenu, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
 import { initTheme, setTheme } from "./theme.js";
 import { hydratePhotos, viewPhoto } from "./ui/photos.js";
+import { entryDetail, needDetail } from "./ui/detail.js";
 
 const main = document.getElementById("main");
 const VIEWS = { home: vHome, month: vMonth, needs: vNeeds, year: vYear, fixed: vFixed, settings: vSettings };
@@ -61,11 +62,16 @@ function go(tab) {
 /* ---------- page events ---------- */
 main.addEventListener("click", (e) => {
   const t = e.target.closest("button");
-  if (!t) return;
+  if (!t) {
+    // Tapping a 需求 card (not its buttons or link) opens its read-only details
+    const card = !e.target.closest("a") && e.target.closest("[data-need-view]");
+    if (card) needDetail(card.dataset.needView);
+    return;
+  }
   const d = t.dataset;
   if (d.tab) return go(d.tab);
   if (d.viewPhoto) return viewPhoto(d.viewPhoto);
-  if (d.entry) return formEntry(d.entry);
+  if (d.entry) return entryDetail(d.entry);
   if (d.pay) return formPay(store.get("fixedPays", d.pay)?.fixedId, d.pay);
   if (d.fixed) {
     UI.fixedId = d.fixed;

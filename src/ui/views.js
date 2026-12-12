@@ -229,7 +229,7 @@ export function vNeeds() {
     const result = n.done && n.boughtDate
       ? `<p class="meta result">${esc(n.buyerId ? payerName(n.buyerId) : "妹妹自己")}購買・<span class="num">${esc(fmtDate(n.boughtDate))}</span>・實付 <b class="num">${money(n.actualAmount)}</b>${n.est ? `<span class="muted">（預估 ${money(n.est)}）</span>` : ""}</p>`
       : "";
-    return `<section class="card need ${n.done ? "done" : ""}">
+    return `<section class="card need tappable ${n.done ? "done" : ""}" data-need-view="${esc(n.id)}">
       <div class="nh"><span class="tag" style="--tc:${catColor(n.cat)}">${esc(catLabel(n.cat))}</span><b>${esc(n.name)}</b><span class="num amt">${n.done && n.actualAmount ? money(n.actualAmount) : n.est ? "約 " + money(n.est) : ""}</span></div>
       ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
       ${result}

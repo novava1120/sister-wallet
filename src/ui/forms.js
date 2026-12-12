@@ -56,7 +56,7 @@ const num = (id) => {
 };
 
 // "姐姐 新增於 2026/11/29 SUN 14:05・媽媽 修改於 …" (cloud mode only)
-function audit(doc) {
+export function audit(doc) {
   if (!doc?.createdBy && !doc?.updatedBy) return "";
   const at = (ms) => {
     if (!ms) return "";
