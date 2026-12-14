@@ -102,6 +102,8 @@ export function vHome() {
       ${walletLines(ym)}
     </section>
 
+    ${calendarCard()}
+
     <section class="card">
       <div class="ch"><h2>當月花費</h2>
         <div class="seg sm" role="group" aria-label="圖表樣式">
@@ -111,8 +113,6 @@ export function vHome() {
       ${total ? (UI.chart === "pie" ? donut(cats) : barChart(cats)) : empty("這個月還沒有記帳")}
       <div class="foot"><span>合計 <b class="num">${money(total)}</b></span><button class="link" data-tab="month">查看明細 ›</button></div>
     </section>
-
-    ${calendarCard()}
 
     <section class="card">
       <div class="ch"><h2>每月固定花費</h2><button class="link" data-tab="fixed">管理 ›</button></div>
