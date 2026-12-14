@@ -1,12 +1,13 @@
 // Add / edit forms shown in the bottom sheet
 import * as store from "../store.js";
-import { payers, get, paysOf, whoName, delPhotosIfUnused } from "../store.js";
+import { payers, payerName, get, paysOf, whoName, delPhotosIfUnused } from "../store.js";
 import { photoField, wirePhotoField } from "./photos.js";
 import { CATS, UNITS, CYCLES, STORES, STORE_PRESETS } from "../constants.js";
 import { today, thisMonth, fmtDate } from "../dates.js";
 import { esc, unitMoney, dealPieces } from "../utils.js";
 import { sheet, closeSheet, toast, attempt, confirmBtn, val } from "./sheet.js";
 import { UI, rerender } from "./state.js";
+import { downloadCsv, printReport, reportTitle } from "../report.js";
 
 /* ---------- field helpers ---------- */
 const field = (label, inner, extra = "") => `<label class="f ${extra}"><span>${label}</span>${inner}</label>`;
@@ -104,9 +105,76 @@ export function openAddMenu() {
   sheet("要新增什麼？", `<div class="pick">
     <button class="pickbtn" id="pkEntry"><b>新增記帳</b><small>已經花掉的錢</small></button>
     <button class="pickbtn" id="pkNeed"><b>新增需求</b><small>想買、需要買的東西</small></button>
+    <button class="pickbtn" id="pkMagic"><b>美味魔法費</b><small>姐姐煮飯，每餐固定 NT$${MAGIC_FEE}</small></button>
   </div>`, () => {
     document.getElementById("pkEntry").onclick = () => formEntry();
     document.getElementById("pkNeed").onclick = () => formNeed();
+    document.getElementById("pkMagic").onclick = () => formMagic();
+  });
+}
+
+/* ---------- 美味魔法費 ---------- */
+// Quick entry when 姐姐 cooks: NT$10 a meal, taken from the allowance and owed to her (shows under 結清).
+// Ticking several meals records one entry per meal.
+const MAGIC_FEE = 10;
+export function formMagic() {
+  const cook = payers().find((p) => p.name === "姐姐") || payers()[0];
+  if (!cook) return toast("請先到「設定」新增負擔人");
+  const meals = ["早餐", "午餐", "晚餐"];
+  sheet("美味魔法費", `
+    <div class="row2">
+      ${field("日期", `<input id="fDate" type="date" value="${today()}">`)}
+      ${field("給誰", payerSelect("fCook", cook.id))}
+    </div>
+    <fieldset class="f"><legend>餐別（選填，可複選）</legend>
+      <div class="seg">${meals.map((m) => `<label><input type="checkbox" name="meal" value="${m}"><span>${m}</span></label>`).join("")}</div>
+    </fieldset>
+    <p class="hint" id="fMagicSum"></p>
+    <div class="acts"><button class="btn" id="fSave">記下來</button></div>`, (root) => {
+    const picked = () => [...root.querySelectorAll('input[name="meal"]:checked')].map((x) => x.value);
+    const showSum = () => {
+      const n = Math.max(1, picked().length);
+      root.querySelector("#fMagicSum").textContent = `每餐 NT$${MAGIC_FEE}，共 NT$${MAGIC_FEE * n}・從每月金流扣，記為欠${payerName(val("fCook"))}（會出現在「結清」）`;
+    };
+    root.querySelectorAll('input[name="meal"]').forEach((x) => (x.onchange = showSum));
+    root.querySelector("#fCook").onchange = showSum;
+    showSum();
+    document.getElementById("fSave").onclick = () => {
+      const date = val("fDate"), payerId = val("fCook");
+      if (!date) return toast("請選日期");
+      if (!payerId) return toast("請選給誰");
+      const list = picked();
+      for (const meal of list.length ? list : [""])
+        store.add("entries", {
+          name: meal ? `美味魔法費（${meal}）` : "美味魔法費", amount: MAGIC_FEE, cat: "food", date,
+          fund: "allowance", bearerId: "", pay: "payer", payerId, note: "", kind: "magic", meal,
+        });
+      UI.month = date.slice(0, 7);
+      closeSheet();
+      toast(`已記 ${Math.max(1, list.length)} 筆美味魔法費`);
+      rerender();
+    };
+  });
+}
+
+/* ---------- 匯出報表 ---------- */
+export function openExport(ym) {
+  const main = store.wallets()[0].name;
+  const box = (kind, desc) => `<div class="xbox"><b>${esc(reportTitle(ym, kind))}</b><small>${desc}</small>
+      <div class="acts left tight"><button class="btn sm" data-x="csv" data-k="${kind}">Excel 檔</button><button class="btn ghost sm" data-x="pdf" data-k="${kind}">PDF／列印</button></div></div>`;
+  sheet("匯出報表", `
+    ${box("all", `本月所有記帳（含家人負擔）${store.wallets().length > 1 ? "，各金流來源分開列出" : ""}`)}
+    ${box("main", `只有「從每月金流扣」的記帳，以 ${esc(main)} 的金額計算`)}
+    <p class="hint">Excel 檔可用 Excel 或 Google 試算表開啟；PDF 會打開列印畫面，選「儲存為 PDF」或分享即可。</p>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.x === "csv") {
+        downloadCsv(ym, b.dataset.k);
+        toast("已下載 Excel 檔");
+      } else {
+        closeSheet();
+        printReport(ym, b.dataset.k);
+      }
+    }));
   });
 }
 

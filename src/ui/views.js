@@ -1,5 +1,5 @@
 // Page renderers. Each returns an HTML string; clicks are handled in main.js via data-* attributes.
-import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities, owes, owedEntries } from "../store.js";
+import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities, owes, owedEntries, wallets, walletOf, walletUse, walletCumulative } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
 import { thisMonth, today, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
 import { esc, money, sum, safeUrl, maskEmail, unitMoney } from "../utils.js";
@@ -99,6 +99,7 @@ export function vHome() {
       </div>
       <div class="meter" role="img" aria-label="已用 ${Math.round(pct)}%"><div style="width:${pct}%" class="${bal < 0 ? "over" : ""}"></div></div>
       <p class="hint">已從金流扣 <b class="num">${money(used)}</b>・另有家人負擔 <b class="num">${money(byFamily)}</b>・累積自 ${fmtMonth(startMonth())} 起</p>
+      ${walletLines(ym)}
     </section>
 
     <section class="card">
@@ -119,6 +120,15 @@ export function vHome() {
       <div class="foot"><span>每期金額合計 <b class="num">${money(sum(fixed, (f) => f.amount))}</b></span></div>
     </section>
   </div>`;
+}
+
+// With 2+ money sources: how this month's spending split between them (first one is used first)
+function walletLines(ym) {
+  if (wallets().length < 2) return "";
+  const cum = walletCumulative(ym);
+  return `<div class="wlines">${walletUse(ym).map((w) => `<div class="wline">
+      <span class="rl"><b>${esc(w.name)}</b><small class="num">可用 ${money(w.avail)}・已扣 ${money(w.used)}・累積 ${money(cum[w.id])}</small></span>
+      <span class="rr"><small>本月餘額</small><b class="num ${w.balance < 0 ? "negt" : ""}">${money(w.balance)}</b></span></div>`).join("")}</div>`;
 }
 
 /* ---------- home calendar ---------- */
@@ -166,7 +176,7 @@ export function vMonth() {
 
   return `<div class="view">
     <section class="card">
-      <div class="ch">${monthNav(fmtMonth(ym), "month")}<button class="btn sm" data-act="addEntry">＋ 記帳</button></div>
+      <div class="ch">${monthNav(fmtMonth(ym), "month")}<div class="acts left tight"><button class="btn ghost sm" data-act="export">匯出</button><button class="btn sm" data-act="addEntry">＋ 記帳</button></div></div>
       <div class="stats">
         ${stat("本月花費", sum(all, (e) => e.amount))}
         ${stat("從金流扣", sum(all.filter((e) => e.fund === "allowance"), (e) => e.amount))}
@@ -438,6 +448,18 @@ function vFixedDetail(id) {
 /* ---------- 設定 ---------- */
 export function vSettings() {
   const allowances = [...(state.settings.allowances || [])].sort((a, b) => b.from.localeCompare(a.from));
+  const ws = wallets();
+  // One block per money source: editable name, then its "from month" amounts
+  const walletBlocks = ws.map((w, i) => {
+    const rows = allowances.filter((a) => walletOf(a) === w.id);
+    return `<div class="wallet">
+      <div class="inline wname">${i === 0 ? `<span class="wtag">先扣</span>` : `<span class="wtag muted">第 ${i + 1}</span>`}
+        <input value="${esc(w.name)}" data-wallet-name="${esc(w.id)}" aria-label="來源名稱" maxlength="20">
+        ${i > 0 ? `<button class="iconbtn del" data-act="delWallet" data-id="${esc(w.id)}" aria-label="刪除 ${esc(w.name)}">✕</button>` : ""}</div>
+      <div class="list">${rows.map((a) => `<div class="kv"><span class="num">${fmtMonth(a.from)} 起</span><b class="num">${money(a.amount)}</b>
+        ${rows.length > 1 ? `<button class="iconbtn del" data-act="delAllowance" data-id="${esc(a.id)}" aria-label="刪除">✕</button>` : ""}</div>`).join("") || empty("還沒有設定金額")}</div>
+    </div>`;
+  }).join("");
   const theme = getTheme();
   const modeBtn = (v, l) => `<button data-act="theme" data-v="${v}" class="${theme === v ? "on" : ""}">${l}</button>`;
   const account = state.mode === "cloud"
@@ -459,13 +481,20 @@ export function vSettings() {
     ${me}
     <section class="card">
       <div class="ch"><h2>每月可用金流</h2></div>
-      <p class="hint">金額會從設定的月份起套用，之後的月份沿用，直到下一次調整。累積餘額從最早的設定月份開始計算。</p>
-      <div class="list">${allowances.map((a) => `<div class="kv"><span class="num">${fmtMonth(a.from)} 起</span><b class="num">${money(a.amount)}</b>
-        ${allowances.length > 1 ? `<button class="iconbtn del" data-act="delAllowance" data-id="${esc(a.id)}" aria-label="刪除">✕</button>` : ""}</div>`).join("")}</div>
+      <p class="hint">金額會從設定的月份起套用，之後的月份沿用，直到下一次調整。${ws.length > 1 ? "每個月的花費會先扣第一個來源，用完才扣下一個；各來源分開計算累積餘額。" : "累積餘額從最早的設定月份開始計算。"}</p>
+      ${walletBlocks}
+      <p class="hint sub">調整金額</p>
+      ${ws.length > 1 ? `<div class="inline"><select id="alWallet" aria-label="調整哪個來源">${ws.map((w) => `<option value="${esc(w.id)}">調整 ${esc(w.name)}</option>`).join("")}</select></div>` : ""}
       <div class="inline">
         <input id="alFrom" type="month" value="${thisMonth()}" aria-label="從哪個月起">
         <input id="alAmt" type="number" inputmode="numeric" min="0" placeholder="金額" aria-label="金額">
         <button class="btn sm" data-act="addAllowance">調整</button>
+      </div>
+      <p class="hint sub">新增另一筆金流（分開計算）</p>
+      <div class="inline">
+        <input id="newWallet" maxlength="20" placeholder="名稱，例如：dad" aria-label="來源名稱">
+        <input id="newWalletAmt" type="number" inputmode="numeric" min="0" placeholder="每月金額" aria-label="每月金額">
+        <button class="btn sm" data-act="addWallet">新增</button>
       </div>
     </section>
 

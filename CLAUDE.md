@@ -29,11 +29,14 @@ Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific 
 - 歷史費用：上方圖表依「歸屬月份」（YYYY/MM），下方明細依「實際付款日」
 
 ## 頁面（底部選單）
-首頁（含日曆：SUN–SAT，每天顯示記帳合計，點日期看當天明細）｜當月記帳（篩選：全部／從金流扣／家人負擔／結清）｜需求｜當年度歷史｜固定花費｜設定；右下 ＋ → 新增記帳／新增需求
+首頁（多來源時顯示各來源可用／已扣／餘額／累積；含日曆：SUN–SAT，每天顯示記帳合計，點日期看當天明細）｜當月記帳（篩選：全部／從金流扣／家人負擔／結清）｜需求｜當年度歷史｜固定花費｜設定；右下 ＋ → 新增記帳／新增需求
 
 ## 資料結構（Firestore `families/{FAMILY_ID}`）
 ```
-families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM",amount}] }
+families/main  { initialized, payers:[{id,name}], wallets?:[{id,name}],
+                 allowances:[{id,from:"YYYY-MM",amount,walletId?}] }
+                 ← 金流來源（錢包）：預設只有 main（名稱 mom）。使用者 2026-12-14 決定：多個來源時每月花費先扣第一個（mom），
+                   用完才扣下一個（store.walletUse），各來源分開累積（walletCumulative）；總額算法不變
   entries/{id}   { name, amount, cat:"food|clothes|home|transport|fun|other", date:"YYYY-MM-DD",
                    fund:"allowance|payer", bearerId?, pay:"cash|payer", payerId?, needId?, photoIds?,
                    settled?, settledAt?:"YYYY-MM-DD", settledBy?,
@@ -65,4 +68,6 @@ families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM"
 
 ## 檔案
 - `src/store.js` 資料讀寫與計算（餘額、累積）集中在這
+- `src/report.js` 當月報表匯出：完整版＋第一個來源（mom）版，各有 Excel(CSV, BOM) 與列印/PDF（body.printing + @media print）
+- 美味魔法費（forms.js formMagic）：姐姐煮飯每餐 NT$10，從金流扣＋姐姐付款（進結清），可複選餐別一次記多筆，entry 帶 kind:"magic", meal
 - `src/ui/views.js` 各頁；`src/ui/detail.js` 點記帳／需求先看的唯讀明細（再按編輯才進表單）；`src/ui/forms.js` 表單；`src/charts.js` 圖表；`src/main.js` 路由與事件、登入

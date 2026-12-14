@@ -9,7 +9,7 @@ import { isFirebaseConfigured, FAMILY_ID } from "./firebase-config.js";
 import { vGate } from "./ui/gate.js";
 import { vSetup, vHome, vMonth, vNeeds, vYear, vFixed, vSettings } from "./ui/views.js";
 import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
-import { openAddMenu, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
+import { openAddMenu, openExport, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
 import { initTheme, setTheme } from "./theme.js";
 import { hydratePhotos, viewPhoto } from "./ui/photos.js";
 import { entryDetail, needDetail, dayDetail } from "./ui/detail.js";
@@ -159,6 +159,8 @@ main.addEventListener("click", (e) => {
     case "setMe":
       attempt(store.setMe(d.id));
       return toast("已設定，之後的紀錄會標上你的名字");
+    case "export":
+      return openExport(UI.month);
     case "addEntry":
       return formEntry();
     case "addNeed":
@@ -178,12 +180,29 @@ main.addEventListener("click", (e) => {
       setTheme(d.v);
       return render();
     case "addAllowance": {
-      const from = val("alFrom"), amt = val("alAmt");
+      const from = val("alFrom"), amt = val("alAmt"), walletId = val("alWallet") || store.MAIN_WALLET;
       if (!from || amt === "" || !(+amt >= 0)) return toast("請選月份並輸入金額");
-      const rest = (state.settings.allowances || []).filter((a) => a.from !== from);
-      attempt(store.setSettings({ allowances: [...rest, { id: uid(), from, amount: +amt }] }));
+      const rest = (state.settings.allowances || []).filter((a) => !(a.from === from && store.walletOf(a) === walletId));
+      attempt(store.setSettings({ allowances: [...rest, { id: uid(), from, amount: +amt, walletId }] }));
       return toast("已調整每月金流");
     }
+    case "addWallet": {
+      const name = val("newWallet"), amt = val("newWalletAmt");
+      if (!name) return toast("請輸入來源名稱，例如：dad");
+      if (amt === "" || !(+amt >= 0)) return toast("請輸入每月金額");
+      const id = uid();
+      attempt(store.setSettings({
+        wallets: [...store.wallets(), { id, name }],
+        allowances: [...(state.settings.allowances || []), { id: uid(), from: thisMonth(), amount: +amt, walletId: id }],
+      }));
+      return toast(`已新增 ${name}，從本月起算`);
+    }
+    case "delWallet":
+      if (!armed(t, "確認刪除")) return;
+      return attempt(store.setSettings({
+        wallets: store.wallets().filter((w) => w.id !== d.id),
+        allowances: (state.settings.allowances || []).filter((a) => store.walletOf(a) !== d.id),
+      }));
     case "delAllowance":
       if (!armed(t, "確認")) return;
       return attempt(store.setSettings({ allowances: (state.settings.allowances || []).filter((a) => a.id !== d.id) }));
@@ -209,6 +228,13 @@ main.addEventListener("change", (e) => {
   if (e.target.matches("[data-me]")) {
     attempt(store.setMe(e.target.value));
     return toast("已更新");
+  }
+  const wid = e.target.dataset?.walletName;
+  if (wid) {
+    const name = e.target.value.trim();
+    if (!name) return render();
+    attempt(store.setSettings({ wallets: store.wallets().map((w) => (w.id === wid ? { ...w, name } : w)) }));
+    return toast("已更新名稱");
   }
   const id = e.target.dataset?.payerName;
   if (!id) return;

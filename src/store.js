@@ -192,14 +192,47 @@ export function initFamily(amount) {
 export const payers = () => state.settings.payers || [];
 export const payerName = (id) => payers().find((p) => p.id === id)?.name || (id ? "（已移除）" : "未指定");
 
-const allowances = () => [...(state.settings.allowances || [])].sort((a, b) => a.from.localeCompare(b.from));
+// Money sources (錢包), e.g. mom and dad. Each month the spending "從每月金流扣" uses up the first
+// wallet's monthly amount, then the next; every wallet keeps its own running (cumulative) balance.
+export const MAIN_WALLET = "main";
+export const wallets = () => (state.settings.wallets?.length ? state.settings.wallets : [{ id: MAIN_WALLET, name: "mom" }]);
+export const walletOf = (a) => a.walletId || MAIN_WALLET;
+export const walletName = (id) => wallets().find((w) => w.id === id)?.name || "";
+
+const allowances = (wid = "") =>
+  [...(state.settings.allowances || [])].filter((a) => !wid || walletOf(a) === wid).sort((a, b) => a.from.localeCompare(b.from));
 export const startMonth = () => allowances()[0]?.from || thisMonth();
 
-// Allowance for a month = the latest setting whose "from" month is not after it
-export function allowanceOf(ym) {
+// One wallet's amount for a month = its latest setting whose "from" month is not after it
+export function walletAllowance(ym, wid) {
+  const list = allowances(wid);
+  if (!list.length || ym < list[0].from) return 0;
   let amt = 0;
-  for (const a of allowances()) if (a.from <= ym) amt = +a.amount || 0;
-  return ym < startMonth() ? 0 : amt;
+  for (const a of list) if (a.from <= ym) amt = +a.amount || 0;
+  return amt;
+}
+
+// Total of all wallets for a month
+export const allowanceOf = (ym) => sum(wallets(), (w) => walletAllowance(ym, w.id));
+
+// How a month's spending splits over the wallets: the first is used up first; the last one takes
+// whatever is left (so overspending shows as a negative balance there)
+export function walletUse(ym) {
+  let left = deductedIn(ym);
+  const ws = wallets();
+  return ws.map((w, i) => {
+    const avail = walletAllowance(ym, w.id);
+    const used = i === ws.length - 1 ? left : Math.min(left, Math.max(avail, 0));
+    left -= used;
+    return { ...w, avail, used, balance: avail - used };
+  });
+}
+
+// Each wallet's running balance from the first allowance month up to `ym`
+export function walletCumulative(ym = thisMonth()) {
+  const out = Object.fromEntries(wallets().map((w) => [w.id, 0]));
+  for (const m of monthsBetween(startMonth(), ym)) for (const w of walletUse(m)) out[w.id] += w.balance;
+  return out;
 }
 
 export const entriesIn = (prefix) =>

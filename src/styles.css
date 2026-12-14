@@ -313,3 +313,42 @@ body.settling .fab { display: none; }
 .cday.today { border-color: var(--accent); }
 .cday.today b { color: var(--accent); font-weight: 700; }
 .cday.blank { min-height: 0; padding: 0; }
+
+/* money sources (wallets) */
+.wallet { border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 2px; margin-top: 10px; }
+.wallet .wname { margin-top: 4px; }
+.wallet .wname input { font-weight: 600; }
+.wtag { font-size: 11px; padding: 3px 6px; border-radius: 6px; background: var(--accent); color: var(--on-accent); flex: none; }
+.wtag.muted { background: var(--field); color: var(--muted) !important; }
+.hint.sub { margin: 14px 0 0; }
+.inline select { flex: 1; min-width: 0; }
+.wlines { margin-top: 10px; border-top: 1px solid var(--line); }
+.wline { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wline:last-child { border-bottom: 0; }
+
+/* printable report (screen: hidden; print: only the report) */
+#printRoot { display: none; }
+@media print {
+  body.printing > *:not(#printRoot) { display: none !important; }
+  body.printing { background: #fff !important; padding: 0 !important; }
+  body.printing #printRoot { display: block; color: #222; font-size: 11pt; --pline: #BBCDE5; --paccent: #1C5D99; }
+  #printRoot h1 { font-size: 16pt; margin: 0 0 4px; color: var(--paccent); }
+  #printRoot h2 { font-size: 12pt; margin: 14px 0 6px; color: var(--paccent); }
+  #printRoot .pnote { margin: 0 0 10px; color: #555; font-size: 9.5pt; }
+  #printRoot table { width: 100%; border-collapse: collapse; }
+  #printRoot th, #printRoot td { border-bottom: 1px solid var(--pline); padding: 4px 6px; text-align: left; vertical-align: top; }
+  #printRoot .psum { width: auto; min-width: 60%; }
+  #printRoot .psum td { text-align: right; font-family: "IBM Plex Mono", monospace; }
+  #printRoot .plist thead th { background: #EEF3F9; }
+  #printRoot .r { text-align: right; }
+  #printRoot .nw { white-space: nowrap; font-family: "IBM Plex Mono", monospace; }
+  #printRoot small { color: #666; }
+  #printRoot .pneg { color: #B23A3A; }
+  #printRoot tr { break-inside: avoid; }
+}
+
+.acts.tight { margin: 0; gap: 6px; }
+.xbox { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: var(--field); }
+.xbox b { font-size: 15px; }
+.xbox small { color: var(--muted); font-size: 12px; }
+.xbox .acts { margin-top: 6px; }
