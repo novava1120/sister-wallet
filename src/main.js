@@ -2,7 +2,7 @@
 import "./styles.css";
 import * as store from "./store.js";
 import { state } from "./store.js";
-import { addMonths } from "./dates.js";
+import { addMonths, thisMonth } from "./dates.js";
 import { uid } from "./utils.js";
 import { UI, session, setChart, setRenderer } from "./ui/state.js";
 import { isFirebaseConfigured, FAMILY_ID } from "./firebase-config.js";
@@ -12,7 +12,7 @@ import { closeSheet, toast, attempt, armed, val } from "./ui/sheet.js";
 import { openAddMenu, formEntry, formNeed, needDone, needUndo, needToBox, formBox, boxToNeed, formFixed, formPay } from "./ui/forms.js";
 import { initTheme, setTheme } from "./theme.js";
 import { hydratePhotos, viewPhoto } from "./ui/photos.js";
-import { entryDetail, needDetail } from "./ui/detail.js";
+import { entryDetail, needDetail, dayDetail } from "./ui/detail.js";
 
 const main = document.getElementById("main");
 const VIEWS = { home: vHome, month: vMonth, needs: vNeeds, year: vYear, fixed: vFixed, settings: vSettings };
@@ -72,6 +72,7 @@ main.addEventListener("click", (e) => {
   if (d.tab) return go(d.tab);
   if (d.viewPhoto) return viewPhoto(d.viewPhoto);
   if (d.entry) return entryDetail(d.entry);
+  if (d.day) return dayDetail(d.day);
   if (d.pay) return formPay(store.get("fixedPays", d.pay)?.fixedId, d.pay);
   if (d.fixed) {
     UI.fixedId = d.fixed;
@@ -120,6 +121,12 @@ main.addEventListener("click", (e) => {
       return render();
     case "month":
       UI.month = addMonths(UI.month, +d.step);
+      return render();
+    case "cal":
+      UI.calMonth = addMonths(UI.calMonth, +d.step);
+      return render();
+    case "calToday":
+      UI.calMonth = thisMonth();
       return render();
     case "year":
       UI.year = String(+UI.year + +d.step);

@@ -338,9 +338,11 @@ export function boxToNeed(boxId) {
 export function needDone(id) {
   const n = get("needs", id);
   if (!n) return;
-  const buyer = n.pay === "payer" && n.payerId ? "payer" : "self";
+  // Same two questions as 新增記帳: whose money it is, and who actually paid at the till
+  const pay = n.pay === "payer" && n.payerId ? "payer" : "cash";
   sheet(`完成需求・${n.name}`, `
-    ${choice("buyer", "誰購買", [["self", "妹妹自己買（從每月金流扣）"], ["payer", "負擔人買"]], buyer === "payer" ? "payer" : "self", payerSelect("fBuyer", n.payerId))}
+    ${choice("fund", "這筆錢由誰負擔", [["allowance", "從每月金流扣"], ["payer", "負擔人"]], "allowance", payerSelect("fBearer", n.payerId))}
+    ${choice("pay", "實際付款方式", [["cash", "現金（妹妹自己付）"], ["payer", "負擔人付款"]], pay, payerSelect("fPayer", n.payerId))}
     <div class="row2">
       ${field("購買日期", `<input id="fDate" type="date" value="${today()}">`)}
       ${field("實際購買金額（NT$）", `<input id="fAmt" type="number" inputmode="decimal" min="0" value="${n.est || ""}" placeholder="0">`)}
@@ -352,16 +354,17 @@ export function needDone(id) {
     // choice() shows the select only for the "payer" option
     wireChoices(root);
     document.getElementById("fSave").onclick = () => {
-      const who = radio("buyer");
-      const payerId = who === "payer" ? val("fBuyer") : "";
+      const fund = radio("fund"), payMode = radio("pay");
+      const bearerId = fund === "payer" ? val("fBearer") : "";
+      const payerId = payMode === "payer" ? val("fPayer") : "";
       const amount = num("fAmt"), date = val("fDate");
-      if (who === "payer" && !payerId) return toast("請選是誰買的");
+      if (fund === "payer" && !bearerId) return toast("請選負擔人");
+      if (payMode === "payer" && !payerId) return toast("請選是誰付款的");
       if (!date) return toast("請選購買日期");
       if (!(amount > 0)) return toast("請輸入實際購買金額");
       const entryId = store.add("entries", {
         name: n.name, amount, cat: n.cat || "other", date, needId: id, photoIds: n.photoIds || [],
-        fund: who === "payer" ? "payer" : "allowance", bearerId: payerId,
-        pay: who === "payer" ? "payer" : "cash", payerId,
+        fund, bearerId, pay: payMode, payerId,
         note: [n.qty ? `${n.qty} ${n.unit || "個"}` : "", val("fNote")].filter(Boolean).join("・"),
       });
       attempt(store.put("needs", id, { ...n, done: true, doneAt: Date.now(), entryId, buyerId: payerId, boughtDate: date, actualAmount: amount }));

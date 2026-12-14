@@ -12,6 +12,7 @@ const read = (k, d) => {
 export const UI = {
   tab: "home",          // home | month | needs | year | fixed | settings
   month: thisMonth(),   // month shown on 當月記帳
+  calMonth: thisMonth(), // month shown in the home calendar
   year: thisMonth().slice(0, 4),
   fixedId: null,        // fixed-cost history page
   fund: "all",          // 當月記帳 filter: all | allowance | payer | settle

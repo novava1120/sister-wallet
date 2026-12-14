@@ -1,7 +1,7 @@
 // Page renderers. Each returns an HTML string; clicks are handled in main.js via data-* attributes.
 import { state, payers, payerName, allowanceOf, balanceOf, cumulative, entriesIn, deductedIn, startMonth, fixedSorted, paysOf, get, whoName, fixedStatus, myPayerId, identities, owes, owedEntries } from "../store.js";
 import { CATS, catLabel, catColor, cycleLabel } from "../constants.js";
-import { thisMonth, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
+import { thisMonth, today, fmtDate, fmtMonth, addMonths, monthsBetween } from "../dates.js";
 import { esc, money, sum, safeUrl, maskEmail, unitMoney } from "../utils.js";
 import { barChart, donut, monthBars } from "../charts.js";
 import { UI, session } from "./state.js";
@@ -19,7 +19,7 @@ const promoLine = (e) => {
   return `<small class="rpromo"><span class="ptag">活動</span>${esc(t)}</small>`;
 };
 
-function entryRow(e, withDate = false) {
+export function entryRow(e, withDate = false) {
   const who = whoName(e.createdBy);
   const pics = (e.photoIds || []).length;
   const owed = owes(e) ? (e.settled ? "已結清" : "待結清") : "";
@@ -111,12 +111,46 @@ export function vHome() {
       <div class="foot"><span>合計 <b class="num">${money(total)}</b></span><button class="link" data-tab="month">查看明細 ›</button></div>
     </section>
 
+    ${calendarCard()}
+
     <section class="card">
       <div class="ch"><h2>每月固定花費</h2><button class="link" data-tab="fixed">管理 ›</button></div>
       <div class="list">${fixedRows || empty("還沒有固定花費")}</div>
       <div class="foot"><span>每期金額合計 <b class="num">${money(sum(fixed, (f) => f.amount))}</b></span></div>
     </section>
   </div>`;
+}
+
+/* ---------- home calendar ---------- */
+// Month grid (SUN–SAT); each day shows what was spent that day (all 記帳, whoever paid)
+function calendarCard() {
+  const ym = UI.calMonth;
+  const [y, m] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const ents = entriesIn(ym);
+  const perDay = {};
+  ents.forEach((e) => (perDay[e.date] = (perDay[e.date] || 0) + (+e.amount || 0)));
+  const now = today();
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push(`<span class="cday blank"></span>`);
+  for (let d = 1; d <= days; d++) {
+    const iso = `${ym}-${String(d).padStart(2, "0")}`;
+    const amt = perDay[iso];
+    const cls = ["cday", amt ? "has" : "", iso === now ? "today" : ""].filter(Boolean).join(" ");
+    cells.push(amt
+      ? `<button class="${cls}" data-day="${iso}" aria-label="${esc(fmtDate(iso))} 花費 ${money(amt)}"><b class="num">${d}</b><small class="num">${Math.round(amt).toLocaleString("en-US")}</small></button>`
+      : `<span class="${cls}"><b class="num">${d}</b></span>`);
+  }
+  return `<section class="card">
+    <div class="ch"><h2>日曆</h2>${monthNav(fmtMonth(ym), "cal")}</div>
+    <div class="cal">
+      ${["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((w) => `<span class="cdow num">${w}</span>`).join("")}
+      ${cells.join("")}
+    </div>
+    <div class="foot"><span>這個月花費 <b class="num">${money(sum(ents, (e) => e.amount))}</b></span>
+      ${ym === thisMonth() ? "" : `<button class="link" data-act="calToday">回到本月</button>`}</div>
+  </section>`;
 }
 
 /* ---------- 當月記帳 ---------- */

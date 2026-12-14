@@ -29,7 +29,7 @@ Carbon Black `#222222`、Soft Blush `#F9E0D9`、Baltic Blue `#1C5D99`、Pacific 
 - 歷史費用：上方圖表依「歸屬月份」（YYYY/MM），下方明細依「實際付款日」
 
 ## 頁面（底部選單）
-首頁｜當月記帳（篩選：全部／從金流扣／家人負擔／結清）｜需求｜當年度歷史｜固定花費｜設定；右下 ＋ → 新增記帳／新增需求
+首頁（含日曆：SUN–SAT，每天顯示記帳合計，點日期看當天明細）｜當月記帳（篩選：全部／從金流扣／家人負擔／結清）｜需求｜當年度歷史｜固定花費｜設定；右下 ＋ → 新增記帳／新增需求
 
 ## 資料結構（Firestore `families/{FAMILY_ID}`）
 ```
@@ -40,7 +40,8 @@ families/main  { initialized, payers:[{id,name}], allowances:[{id,from:"YYYY-MM"
                    promo?, promoNote?, promoQty?, unitPrice?, store? }   ← store＝購買通路名稱（預設清單在 constants.js STORES，其他自己填）   ← 活動價：買二送一等，unitPrice＝金額÷件數（小數一位）
                  ← 結清：fund=allowance 且 pay=payer 的記帳＝妹妹欠付款人（store.owes）；勾選結清＝妹妹已還錢
   needs/{id}     { name, qty, unit, est, cat, url, pay, payerId?, note, done, doneAt?, boxId?, photoIds?,
-                   // 完成需求時填：entryId（自動建立的記帳）, buyerId（"" = 妹妹自己買）, boughtDate, actualAmount }
+                   // 完成需求時填：entryId（自動建立的記帳）, buyerId（實際付款人；"" = 妹妹自己付現金）, boughtDate, actualAmount }
+                 // 完成需求表單和新增記帳一樣問兩題：這筆錢由誰負擔（金流扣／負擔人）＋實際付款方式（現金／某人付款）
   box/{id}       { name, qty, unit, cat, url, note, lastEst }   ← 需求物資箱：常買的東西，按「發需求」帶入並重填預估金額
   fixed/{id}     { name, amount, bearerId, cycle:"monthly|bimonthly|quarterly|halfyear|yearly", note, order }
   photos/{id}    { data（JPEG data URL，長邊 1000px，<900KB）, w, h, createdAt, createdBy }

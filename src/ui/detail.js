@@ -6,6 +6,9 @@ import { esc, money, unitMoney, safeUrl } from "../utils.js";
 import { sheet, closeSheet, toast } from "./sheet.js";
 import { hydratePhotos } from "./photos.js";
 import { formEntry, formNeed, audit } from "./forms.js";
+import { entryRow } from "./views.js";
+import { state } from "../store.js";
+import { sum } from "../utils.js";
 
 // One label/value line; skipped when the value is empty
 const line = (label, value) => (value ? `<div class="dl"><dt>${label}</dt><dd>${value}</dd></div>` : "");
@@ -82,4 +85,16 @@ export function needDetail(id) {
     ${photos(n.photoIds)}
     ${audit(n)}
     ${buttons(!n.done)}`, () => formNeed(id));
+}
+
+// Calendar day: that day's 記帳; tap one to see its details
+export function dayDetail(iso) {
+  const list = state.entries.filter((e) => e.date === iso).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  sheet(fmtDate(iso), `
+    <p class="damt num">${money(sum(list, (e) => e.amount))}</p>
+    <div class="list">${list.map((e) => entryRow(e)).join("") || '<p class="empty">這天沒有記帳</p>'}</div>
+    <div class="acts"><button class="btn" id="dClose">關閉</button></div>`, (root) => {
+    root.querySelector("#dClose").onclick = closeSheet;
+    root.querySelectorAll("[data-entry]").forEach((b) => (b.onclick = () => entryDetail(b.dataset.entry)));
+  });
 }
