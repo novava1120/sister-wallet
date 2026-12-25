@@ -50,7 +50,9 @@ function build(ym, kind) {
 
 /* ---------- CSV ---------- */
 const cell = (v) => {
-  const s = String(v ?? "");
+  let s = String(v ?? "");
+  // Excel runs text that starts with = + - @ as a formula; prefix such text (numbers stay as they are)
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

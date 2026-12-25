@@ -211,9 +211,12 @@ main.addEventListener("click", (e) => {
       if (!name) return toast("請輸入名稱");
       return attempt(store.setSettings({ payers: [...store.payers(), { id: uid(), name }] }));
     }
-    case "delPayer":
+    case "delPayer": {
+      const used = store.payerUsage(d.id);
+      if (used) return toast(`還有 ${used} 筆紀錄用這位，請先改成其他人再刪除`);
       if (!armed(t, "確認")) return;
       return attempt(store.setSettings({ payers: store.payers().filter((p) => p.id !== d.id) }));
+    }
   }
 });
 

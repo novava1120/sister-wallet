@@ -190,6 +190,16 @@ export function initFamily(amount) {
 
 /* ---------- queries ---------- */
 export const payers = () => state.settings.payers || [];
+
+// How many records still point at a payer. A payer with records must not be deleted,
+// otherwise their owed amounts and names silently disappear.
+export function payerUsage(id) {
+  const refs = (x, keys) => keys.some((k) => x[k] === id);
+  const count = (col, keys) => state[col].filter((x) => refs(x, keys)).length;
+  const linked = Object.values(state.settings.members || {}).filter((pid) => pid === id).length;
+  return count("entries", ["payerId", "bearerId"]) + count("needs", ["payerId", "buyerId"])
+    + count("fixed", ["bearerId"]) + count("fixedPays", ["bearerId"]) + linked;
+}
 export const payerName = (id) => payers().find((p) => p.id === id)?.name || (id ? "（已移除）" : "未指定");
 
 // Money sources (錢包), e.g. mom and dad. Each month the spending "從每月金流扣" uses up the first
@@ -303,9 +313,22 @@ export async function savePhoto({ data, w, h }) {
   const id = uid();
   const doc = { data, w, h, createdAt: Date.now(), createdBy: actor() };
   if (state.mode === "cloud") {
-    // Not awaited: goes into the offline cache at once and uploads in the background,
-    // so saving never hangs on a weak phone connection
-    send(cloud.fs.setDoc(cref("photos", id), doc));
+    const write = cloud.fs.setDoc(cref("photos", id), doc);
+    if (state.online) {
+      // Online: wait for the server (up to 15s) so a rejected photo stops the record from being saved
+      let failed = false, waiting = true;
+      const settled = write.catch((err) => {
+        failed = true;
+        // Failed after we stopped waiting: the record is already saved, so report it here
+        if (!waiting) errorHandler(friendly(err));
+      });
+      await Promise.race([settled, new Promise((r) => setTimeout(r, 15000))]);
+      waiting = false;
+      if (failed) throw new Error("照片上傳失敗，請再試一次");
+    } else {
+      // Offline: the write is queued in the local cache and sent when the connection returns
+      send(write);
+    }
   } else {
     const all = localPhotos();
     all[id] = data;
